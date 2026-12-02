@@ -144,7 +144,7 @@ def cmd_run(args):
     info["loadavg_end"] = read("/proc/loadavg")
     info["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     (out / "machine.json").write_text(json.dumps(info, indent=2) + "\n")
-    print(f"done: {out}\nnext: scripts/perf_bench.py compare {out}")
+    print(f"done: {args.out}\nnext: scripts/perf_bench.py compare {args.out}")
 
 
 def load_runs(directory):
@@ -194,7 +194,7 @@ def cmd_compare(args):
     aa = labels["a"] == labels["b"]
     noise = {}
     if args.noise:
-        noise_rows, noise_labels, _ = summarize(args.noise)
+        noise_rows, noise_labels, noise_rounds = summarize(args.noise)
         if noise_labels["a"] != noise_labels["b"]:
             sys.exit(f"{args.noise} is not an A/A run (its slots are {noise_labels['a']} and {noise_labels['b']})")
         noise = {name: r["noise"] for name, r in noise_rows.items()}
@@ -229,6 +229,8 @@ def cmd_compare(args):
     elif not noise:
         print("no --noise AA_DIR given: these deltas cannot be judged without the A/A noise floor.")
     else:
+        if min(rounds, noise_rounds) < 3:
+            print("fewer than 3 rounds on one side: the noise floor is underestimated and these verdicts are not reliable.")
         print("accept needs a delta beyond the row's noise floor AND the workspace threshold (AGENTS.md: at least")
         print("2% faster on the targeted path, nothing more than 1% slower elsewhere).")
 
