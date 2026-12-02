@@ -24,6 +24,7 @@ The user decides the tenant: the server labels every run you push with `tenant=<
 whatever the run itself says. Reads are not separated: everyone can query everyone's runs.
 
 The server is optional. Without access, keep the run local and record "not pushed" with the reason.
+Exercise participants get their credentials from the organiser ([PARTICIPANTS.md](PARTICIPANTS.md)).
 Without these settings nothing is sent anywhere.
 
 ```bash
@@ -54,6 +55,20 @@ scripts/topdown_shared.py tools
 scripts/topdown_shared.py call list_profiling_runs '{}'
 scripts/topdown_shared.py call compare_runs '{"run_id_a": "<id>", "run_id_b": "<id>"}'
 ```
+
+The list and query tools look back **24 hours by default, counted from the start time of the
+run**, not from when it was pushed. A run collected earlier, or a reference baseline, is not
+listed until you widen the window with `last_hours`:
+
+```bash
+scripts/topdown_shared.py call list_profiling_runs '{"last_hours":168}'     # the last 7 days
+```
+
+"No runs found" therefore usually means the window is too short. The same argument applies to the
+MCP tools. Selecting by run id (`compare_runs`) does not depend on the window.
+
+The maintainers' reference TMA baselines, with their run ids and labels, are listed in
+[BASELINES.md](BASELINES.md).
 
 The `topdown-shared` MCP server offers the same tools to the agent, plus `topdown_shared_status`.
 Unconfigured, it offers only that one, which says what is missing.

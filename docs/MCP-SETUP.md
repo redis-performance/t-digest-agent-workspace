@@ -16,6 +16,17 @@ Both agents start them through one launcher, `scripts/mcp-serve.sh`, at pinned v
 
 Start the agent from the repository root: both files name the launcher by a relative path.
 
+To see what each agent has loaded, without opening a session:
+
+```bash
+claude mcp list     # the four servers; "Pending approval" until you start `claude` here once and approve them
+codex mcp list      # lists the four only once this directory is a trusted project in Codex
+```
+
+A server with the same name in your own user-level configuration (a `cpu-perf` you added
+earlier, for example) shadows or conflicts with the project one; `claude mcp list` reports it
+under "Conflicting scopes". The session's tool list is the final word on what is connected.
+
 The only prerequisite is [uv](https://docs.astral.sh/uv/). The first start downloads the
 packages; later starts use uv's cache.
 
