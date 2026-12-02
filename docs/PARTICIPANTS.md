@@ -80,7 +80,8 @@ What each piece is:
   AddressSanitizer and in the optimized build. The fuzz corpus replay (`FUZZ=1`) is red at the
   baseline on purpose (seven of its eight tests reproduce open security findings), so its rule
   is "the same tests fail before and after", which the script checks against the run named
-  `base`.
+  `base`. Keep the compiler the same for both runs: the clang and gcc builds of the fuzz
+  targets do not fail the same tests.
 - **The benchmark suite** has 35 rows: seven benchmarks at five compression values. `--filter`
   takes a google-benchmark regular expression; pick the rows your hypothesis is about and at
   least one family it should not touch. `build/perf-base/tests/histogram_benchmark

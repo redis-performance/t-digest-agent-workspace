@@ -13,6 +13,8 @@
 # The fuzz corpus replay is red at the baseline commit on purpose (README.md: it reproduces the
 # open security findings), so it cannot be "green". What it can show is that a change did not
 # make it worse: the set of failing replay tests after the change must equal the set before.
+# Use the same compiler for both runs: the libFuzzer (clang) and standalone (gcc) builds do not
+# fail the same tests.
 #
 # Builds go to build/perf-gate-*; nothing here needs root. The library's own `make test` is not
 # used: it needs lcov, and the unit test does not compile in a plain release build on current
