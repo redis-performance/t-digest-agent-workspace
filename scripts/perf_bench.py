@@ -8,7 +8,9 @@
 The labels name builds made by scripts/perf-build.sh (build/perf-<label>). `run` never edits or
 rebuilds anything: it starts the unmodified google-benchmark binary once per build per round,
 pinned to one CPU, alternating the order each round (a b, b a, a b, ...) so drift hits both
-sides, and prints one line per process so a long run is never silent. Standard library only.
+sides, and prints one line per process so a long run is never silent. The host name is removed
+from the results and paths are kept relative, so a run directory can be committed as it is.
+Standard library only.
 
 `compare` reads CPU time, not wall time: on a machine that is doing anything else, wall time
 measures the neighbours. See docs/PARTICIPANTS.md for how the numbers are meant to be used.
@@ -72,18 +74,26 @@ def machine(cpu):
     }
 
 
+def scrub(path):
+    """google-benchmark records the host name; results are committed to a public repository."""
+    doc = json.loads(path.read_text())
+    doc.get("context", {}).pop("host_name", None)
+    path.write_text(json.dumps(doc, indent=2) + "\n")
+
+
 def cmd_run(args):
     if len(args.labels) != 2:
         sys.exit("give two labels: 'base base' for an A/A run, 'base cand' for a comparison")
     bins = []
     for label in args.labels:
-        binary = ROOT / "build" / f"perf-{label}" / "tests" / "histogram_benchmark"
-        if not binary.is_file():
+        # Relative to the repository root, so no home directory ends up in a committed result.
+        binary = pathlib.Path("build") / f"perf-{label}" / "tests" / "histogram_benchmark"
+        if not (ROOT / binary).is_file():
             sys.exit(f"{binary} not found: run scripts/perf-build.sh {label}")
         bins.append(binary)
     if args.cpu not in os.sched_getaffinity(0):
         sys.exit(f"CPU {args.cpu} is not available to this process")
-    out = pathlib.Path(args.out)
+    out = pathlib.Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if any(out.glob("r*.json")) and not args.append:
         sys.exit(f"{out} already holds runs; use another --out, or --append to add rounds")
@@ -95,7 +105,7 @@ def cmd_run(args):
             "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "loadavg_start": read("/proc/loadavg"),
             "slots": {SLOTS[i]: args.labels[i] for i in range(2)},
-            "build_info": {SLOTS[i]: read(bins[i].parent.parent / "BUILD-INFO.txt") for i in range(2)},
+            "build_info": {SLOTS[i]: read(ROOT / bins[i].parent.parent / "BUILD-INFO.txt") for i in range(2)},
             "rounds": args.rounds,
             "filter": args.filter,
             "min_time": args.min_time,
@@ -124,9 +134,10 @@ def cmd_run(args):
             print(f"[{done}/{total}] round {rnd} slot {SLOTS[slot]} ({args.labels[slot]}) ...", end="", flush=True)
             log = dest.with_suffix(".log")
             with open(log, "w") as fh:
-                rc = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT).returncode
+                rc = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, cwd=ROOT).returncode
             if rc != 0:
                 sys.exit(f"\nbenchmark exited {rc}; see {log}")
+            scrub(dest)
             took = time.time() - t0
             left = (time.time() - began) / done * (total - done)
             print(f" {took:.0f}s (about {left / 60:.1f} min left)", flush=True)

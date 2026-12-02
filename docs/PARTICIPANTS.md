@@ -99,11 +99,12 @@ faster):
 
 | Step | Time | Output while it runs |
 |---|---|---|
-| `scripts/perf-gate.sh`, first run | 1 to 2 min, then about 10 s | one line per stage |
+| `scripts/perf-gate.sh` (`FUZZ=1` included) | 10 s to 2 min the first time, then about 10 s | one line per stage |
 | `scripts/perf-build.sh <label>`, first build of a label | 30 s to 1.5 min | two lines, then the build summary |
 | One benchmark process, `--filter 'BM_td_add_'` (10 rows) | 15 to 30 s | `perf_bench.py` prints one line per process with the time left |
-| One benchmark process, all 35 rows | 4 to 8 min | as above; run directly, the binary prints nothing for the first 10 to 60 s and between rows, because every row first generates ten million random samples |
-| `run --rounds 5` on the `BM_td_add_` rows | 3 to 5 min | |
+| One benchmark process, `--filter 'BM_td_quantiles_'` (5 rows) | about 70 s | as above |
+| One benchmark process, all 35 rows | 4 to 8 min | as above. Run by hand, the binary is quiet before each row: every row first generates ten million random samples, and the read-path rows also build a digest from them |
+| `run --rounds 5` on the `BM_td_add_` rows | 3 to 5 min | one line per process |
 
 A full-suite A/A plus A/B at five rounds is over an hour: filter.
 
