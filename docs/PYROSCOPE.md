@@ -44,6 +44,11 @@ perf script -i run.data > run.script      # on the host that has the binary, for
 
 - Optimized builds have no frame pointers, so use `--call-graph dwarf` (or `lbr` on Intel).
   A plain `-g` gives truncated stacks.
+- For this library the simpler capture is a frame-pointer build: `PROFILE=1 scripts/perf-build.sh
+  <label>` keeps the release flags and adds `-g -fno-omit-frame-pointer` to the library, and
+  `perf record --call-graph fp` unwinds it. Label it `callgraph=fp`. Do not use the library's
+  `ENABLE_PROFILE` option or `make profile`: it also removes `-DNDEBUG`, so it profiles a build
+  with different flags from the timed one ([PARTICIPANTS.md](PARTICIPANTS.md#profile)).
 - `top` and `top-file` print `unrooted_pct`: the share of samples whose stack was cut short.
   Raise the DWARF stack size when it is high.
 

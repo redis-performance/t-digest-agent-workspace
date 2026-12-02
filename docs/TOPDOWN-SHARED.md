@@ -24,6 +24,7 @@ The user decides the tenant: the server labels every run you push with `tenant=<
 whatever the run itself says. Reads are not separated: everyone can query everyone's runs.
 
 The server is optional. Without access, keep the run local and record "not pushed" with the reason.
+Exercise participants get their credentials from the organiser ([PARTICIPANTS.md](PARTICIPANTS.md)).
 Without these settings nothing is sent anywhere.
 
 ```bash
@@ -39,8 +40,16 @@ scripts/topdown_shared.py push <run id> [--db experiments/<EXP>/tma.db]
 ```
 
 - Label the run when you collect it (`--label experiment=EXP-NNN --label variant=baseline
-  --label git=<target commit> --label platform=<generic arch>`): the labels travel with it, and they
-  are how anyone finds it later.
+  --label row=<row> --label git=<target commit> --label node=<generic name>
+  --label platform=<generic arch>`): the labels travel with it, and they are how anyone finds it
+  later.
+- Always set `node` and `platform` yourself. By default topdown fills `node` with the machine's
+  hostname, and `platform` too when it finds no cloud instance type, and a pushed run is readable
+  by every tenant.
+- Check the run first: `topdown export --run-id <id> --db <db> -o run.json`, then
+  `scripts/tma_check.py run.json`. Every interval must have four level-1 shares summing to about
+  100; a run collected while something else used the counters can have values filed under the
+  wrong category, and must not be pushed.
 - Pushing the same run twice stores it once.
 - `topdown export --run-id <id> -o run.json` writes the document to a file;
   `scripts/topdown_shared.py push-file run.json` pushes one.
@@ -54,6 +63,31 @@ scripts/topdown_shared.py tools
 scripts/topdown_shared.py call list_profiling_runs '{}'
 scripts/topdown_shared.py call compare_runs '{"run_id_a": "<id>", "run_id_b": "<id>"}'
 ```
+
+The list and query tools look back **24 hours by default, counted from the start time of the
+run**, not from when it was pushed. A run collected earlier, or a reference baseline, is not
+listed until you widen the window with `last_hours`:
+
+```bash
+scripts/topdown_shared.py call list_profiling_runs '{"last_hours":168}'     # the last 7 days
+```
+
+"No runs found" therefore usually means the window is too short. The same argument applies to the
+MCP tools. Selecting by run id (`compare_runs`) does not depend on the window.
+
+The list returns at most the 20 most recent matches and is not separated by tenant: without a
+filter you see whatever anyone pushed last. Filter by labels (`tenant`, `experiment`, `row`)
+together with `last_hours`, and add `row` when a set has more than 20 runs:
+
+```bash
+scripts/topdown_shared.py call list_profiling_runs \
+  '{"last_hours":168, "labels":{"tenant":"<tenant>", "experiment":"EXP-NNN", "row":"<row>"}}'
+```
+
+The list shows ids, start times and process names, not labels.
+
+The maintainers' reference TMA baselines, with their run ids and labels, are listed in
+[BASELINES.md](BASELINES.md).
 
 The `topdown-shared` MCP server offers the same tools to the agent, plus `topdown_shared_status`.
 Unconfigured, it offers only that one, which says what is missing.

@@ -5,6 +5,11 @@ dead end is worth as much as a win, and it stops the next agent from re-running 
 
 Template: [`TEMPLATE.md`](TEMPLATE.md).
 
+Identifiers: maintainers number `EXP-NNN` (performance) and `SEC-NNN` (security). Participants
+use `EXP-<initials>-NN` and log under [Participant experiments](#participant-experiments), with
+the full record in `experiments/<identifier>/README.md`
+([`docs/PARTICIPANTS.md`](../docs/PARTICIPANTS.md)). The two series never share a number.
+
 ---
 
 ## SEC-001 — Bring up a fuzz suite (2026-07-27) · **ACCEPT**
@@ -48,3 +53,11 @@ triage over 1473 artifacts.
 
 Nothing run yet. Baseline capture is the first step — `tests/benchmark/histogram_benchmark.cpp`
 is the immutable referee.
+
+---
+
+## Participant experiments
+
+One line per experiment, newest last: identifier, title, date, verdict, link to its folder.
+
+<!-- - [EXP-AB-01](EXP-AB-01/README.md) — <title> (YYYY-MM-DD) · REJECT: within noise, floor N% -->

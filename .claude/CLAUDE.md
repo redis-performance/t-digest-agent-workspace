@@ -76,10 +76,12 @@ re-run the calibration and record the numbers.
 1. **Profile** first. Never optimize on a hunch.
 2. **Hypothesize** — one falsifiable sentence before touching code.
 3. **Implement** one technique, minimal diff.
-4. **Correctness** — `ctest`, then sanitizers, then the fuzz corpus. Never benchmark broken
-   code.
-5. **Benchmark** — same-session base vs patch. A cross-session baseline fabricates fake wins;
-   the box drifts a few % between sessions.
+4. **Correctness** — `scripts/perf-gate.sh` (`FUZZ=1` adds the fuzz corpus replay). Never
+   benchmark broken code.
+5. **Benchmark** — same-session base vs patch, `scripts/perf-build.sh` then
+   `scripts/perf_bench.py run` and `compare`, against a same-session A/A noise floor. A
+   cross-session baseline fabricates fake wins; the box drifts a few % between sessions.
+   Commands: [docs/PARTICIPANTS.md](../docs/PARTICIPANTS.md#the-loop-in-commands).
 6. **Profile again** — confirm the bottleneck moved where you predicted.
 7. **Accept** → commit in the submodule. **Reject** → `git -C t-digest-c checkout -- .`.
 8. **Log** in `experiments/EXPERIMENTS.md`, rejections included.
