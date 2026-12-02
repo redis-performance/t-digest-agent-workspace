@@ -16,11 +16,15 @@ remotes are not yours to push to. Nothing is opened upstream unless a maintainer
 
 ## What you need
 
-- A C toolchain and CMake, as in AGENTS.md, and [uv](https://docs.astral.sh/uv/) for the MCP
-  servers ([MCP-SETUP.md](MCP-SETUP.md)).
-- Linux `perf` with counter access for profiles and TMA:
-  `sudo sysctl kernel.perf_event_paranoid=1` (or lower). This is a system setting; without root
-  you cannot capture, and the sections below say how to record that.
+- `git`, `gcc` and `g++`, `cmake` 3.10 or later, `make`, `python3` 3.10 or later, `taskset`
+  (util-linux). `clang` is only needed for the libFuzzer build; the scripts fall back to `gcc`.
+- [uv](https://docs.astral.sh/uv/) for the MCP servers ([MCP-SETUP.md](MCP-SETUP.md)).
+- Linux `perf` with counter access for profiles and TMA. Check what you have:
+  `cat /proc/sys/kernel/perf_event_paranoid`. It has to be 1 or lower (Ubuntu ships 4);
+  `sudo sysctl kernel.perf_event_paranoid=1` sets it until the next boot. This is a system
+  setting and the only step in this guide that needs root. No script in this repository calls
+  `sudo`. Without root you cannot capture, and [Profile](#profile) and [TMA](#tma) say what to
+  record instead.
 - Hardware counters. Most cloud VMs, containers and laptops under a hypervisor do not expose
   them. Apple silicon has its own path in topdown-profiler and is not comparable with Linux TMA.
 
@@ -36,12 +40,125 @@ remotes are not yours to push to. Nothing is opened upstream unless a maintainer
 Everything about method stays: a correctness gate before any measurement, the benchmark harness
 left unedited, repeated and interleaved runs, variance reported, negative results recorded.
 
-## Profile
+## The loop, in commands
 
-After the timed runs, from the same binary, pinned to a core:
+Everything runs from the repository root. Builds go to `build/`, which git ignores. Do not use
+the library's own `make`, `make test`, `make bench` or `make profile`: on current toolchains the
+first two fail to build the unit test, `make bench` deletes its build directory and runs for many
+minutes, and `make profile` builds a different binary from the one you timed (see
+[Profile](#profile)).
 
 ```bash
-perf record -e cycles:u -F 999 --call-graph dwarf,16384 -o run.data -- taskset -c <cpu> <binary> <args>
+EXP=EXP-<your initials>-01 ; mkdir -p experiments/$EXP
+
+# 1. Correctness gate on the unchanged library, then the baseline build. Do this BEFORE editing.
+FUZZ=1 scripts/perf-gate.sh base      # referee untouched, unit suite (ASan + release), fuzz replay
+scripts/perf-build.sh base            # -> build/perf-base (about a minute the first time)
+
+# 2. A/A: the same build against itself gives the noise floor of this machine, today.
+scripts/perf_bench.py run --cpu <cpu> --rounds 5 --filter 'BM_td_add_' --out experiments/$EXP/runs-aa base base
+scripts/perf_bench.py compare experiments/$EXP/runs-aa
+
+# 3. One change in t-digest-c/src/ (never under t-digest-c/tests/), then gate and build it.
+FUZZ=1 scripts/perf-gate.sh cand
+scripts/perf-build.sh cand            # -> build/perf-cand
+
+# 4. Timed runs, baseline and candidate interleaved in one session, judged against the A/A.
+scripts/perf_bench.py run --cpu <cpu> --rounds 5 --filter 'BM_td_add_' --out experiments/$EXP/runs-ab base cand
+scripts/perf_bench.py compare experiments/$EXP/runs-ab --noise experiments/$EXP/runs-aa
+
+# 5. Profile and TMA (below), then the verdict in the experiment record. To drop the change:
+git -C t-digest-c checkout -- src
+```
+
+What each piece is:
+
+- **The harness you cannot edit** is `t-digest-c/tests/benchmark/histogram_benchmark.cpp`, with
+  the unit and fuzz suites. `scripts/perf-gate.sh` refuses to continue if anything under
+  `t-digest-c/tests/` or the CMake files differs from the commit this workspace pins.
+- **The correctness gate** is `scripts/perf-gate.sh`: the unit suite must pass under
+  AddressSanitizer and in the optimized build. The fuzz corpus replay (`FUZZ=1`) is red at the
+  baseline on purpose (seven of its eight tests reproduce open security findings), so its rule
+  is "the same tests fail before and after", which the script checks against the run named
+  `base`.
+- **The benchmark suite** has 35 rows: seven benchmarks at five compression values. `--filter`
+  takes a google-benchmark regular expression; pick the rows your hypothesis is about and at
+  least one family it should not touch. `build/perf-base/tests/histogram_benchmark
+  --benchmark_list_tests` lists them.
+- **The noise floor** of a row is the larger of the A/A difference between the two medians and
+  half the spread (max minus min, over the median) of the repeated runs on either side.
+  `compare` prints it per row. A baseline-versus-candidate difference smaller than the row's
+  noise floor is not a result, whatever its sign. Accepting needs a difference beyond the noise
+  floor and beyond the thresholds in AGENTS.md (2% faster on the target, nothing 1% slower
+  elsewhere); if your noise floor is above 2%, you can still reject or park, and you say so.
+- `compare` uses CPU time, the median over rounds. Each round is a fresh process, and the
+  benchmark draws new random input in every process, so the spread includes input variation.
+
+How long it takes, and when it is quiet (measured on a busy 14-CPU laptop; a quiet machine is
+faster):
+
+| Step | Time | Output while it runs |
+|---|---|---|
+| `scripts/perf-gate.sh`, first run | 1 to 2 min, then about 10 s | one line per stage |
+| `scripts/perf-build.sh <label>`, first build of a label | 30 s to 1.5 min | two lines, then the build summary |
+| One benchmark process, `--filter 'BM_td_add_'` (10 rows) | 15 to 30 s | `perf_bench.py` prints one line per process with the time left |
+| One benchmark process, all 35 rows | 4 to 8 min | as above; run directly, the binary prints nothing for the first 10 to 60 s and between rows, because every row first generates ten million random samples |
+| `run --rounds 5` on the `BM_td_add_` rows | 3 to 5 min | |
+
+A full-suite A/A plus A/B at five rounds is over an hour: filter.
+
+### A laptop, a shared machine, a hybrid CPU
+
+The maintainers' numbers come from a tuned benchmark host. Yours will not, and the method
+still works if you report what you had:
+
+- **Pick the CPU and keep it.** On Intel hybrid parts the core types differ by a large factor.
+  `cat /sys/devices/cpu_core/cpus /sys/devices/cpu_atom/cpus` lists the performance and the
+  efficiency CPUs (the files are absent on a non-hybrid machine). Pin every run of an experiment,
+  timed, profiled and TMA, to the same CPU. `perf_bench.py run` records the CPU model, the core
+  type, the SMT siblings, the governor and the load average in `machine.json` next to the
+  results; none of it names the host.
+- **Look at the load.** If the load average is above 1, something else is running; the script
+  says so. Close what you can, plug in the charger, and do not benchmark and build at once.
+- **Do not change system settings you cannot change back or do not own** (governor, turbo, SMT).
+  Report them instead.
+- **Trust the A/A, not your expectation.** On the laptop this guide was checked on, with other
+  work running, the A/A noise floor of the `td_add` rows was 12% to 26%. A 2% effect cannot be
+  seen there; the honest verdict is REJECT or PARK with "within noise, floor N%". More rounds
+  (`--rounds 10`, or `--append` to add to a directory) narrow the median but do not remove a
+  noisy neighbour.
+
+## Profile
+
+After the timed runs, never during them, pinned to the same CPU.
+
+The timed build has no frame pointers and no debug info in the library, so profile a build with
+the same release flags plus `-g -fno-omit-frame-pointer`, and unwind by frame pointer:
+
+```bash
+PROFILE=1 scripts/perf-build.sh base     # -> build/perf-base-prof; build it before you edit src/
+PROFILE=1 scripts/perf-build.sh cand     # -> build/perf-cand-prof
+```
+
+which is this configuration, if you prefer to type it:
+
+```bash
+cmake -S t-digest-c -B build/perf-base-prof -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS="-g -fno-omit-frame-pointer" \
+  -DBUILD_BENCHMARK=ON -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_STATIC=OFF
+cmake --build build/perf-base-prof -j "$(nproc)"
+```
+
+Do not use the library's `ENABLE_PROFILE` option or `make profile` for this: it removes
+`-DNDEBUG` from the C and C++ release flags, so everything guarded by `NDEBUG` is compiled back
+in, and it adds compiler report flags. The profile would then describe a build with different
+flags from the one you timed. The frame-pointer build is not the timed
+binary either (one register fewer); say in the report that the profile comes from the `-prof`
+build, and if a result hinges on it, time the `-prof` pair as well.
+
+```bash
+perf record -e cycles:u -F 999 --call-graph fp -o run.data -- \
+  taskset -c <cpu> build/perf-base-prof/tests/histogram_benchmark --benchmark_filter='<row>'
 perf script -i run.data > run.script
 scripts/pyroscope.py --json push run.script --perf-script --sample-rate 999 --dry-run   # threads and sample counts
 scripts/pyroscope.py fold run.script > run.folded
@@ -49,8 +166,26 @@ scripts/pyroscope.py top-file run.folded          # self and total share per fun
 scripts/pyroscope.py diff-file baseline.folded candidate.folded
 ```
 
-None of this needs a server. If `unrooted_pct` is high, the stacks were cut short: build with
-`-fno-omit-frame-pointer` and capture with `--call-graph fp`, and say so in the report.
+None of this needs a server. If `unrooted_pct` is high, the stacks were cut short: check that
+you ran the `-prof` build, or capture with `--call-graph dwarf,16384` instead, and say which in
+the report.
+
+If `perf record` refuses ("Access to performance monitoring and observability operations is
+limited", `perf_event_paranoid setting is 4`) and you have no root, there is no profile. Do not
+change system settings on a machine that is not yours, and do not substitute a guess. Record in
+the experiment report, under the profile step:
+
+- the exact command and the first lines of the error, and the value of
+  `/proc/sys/kernel/perf_event_paranoid`;
+- "profile unavailable", and what would be needed: the two `perf record` captures above;
+- any evidence you can get without counters, labelled as such, for example the disassembly of
+  the changed function in both builds
+  (`objdump -d --no-show-raw-insn build/perf-base/src/libtdigest.so | awk '/<td_add>:/,/^$/'`).
+  It shows whether the compiler emitted different code; it does not show where time goes.
+
+Without a profile the second validation step in AGENTS.md is not met, so the verdict cannot be
+ACCEPT: a timing result beyond the noise floor is PARK ("needs a profile"), anything else is
+REJECT.
 
 The shared Pyroscope server ([PYROSCOPE.md](PYROSCOPE.md)) is optional. Without access, skip the
 push and write "not pushed: no server access" in the report. Ask whoever gave you the task if you
@@ -68,7 +203,13 @@ uvx --from topdown-profiler==0.3.3 topdown query --run-id <run id> --db experime
 ```
 
 The `topdown` MCP server offers the same as `collect_topdown`, `list_profiling_runs` and
-`query_bottlenecks`. ARM Linux reports level 1 only.
+`query_bottlenecks`. ARM Linux reports level 1 only. Add `--label git=<target commit> --label
+platform=<generic arch>` as well; labels are how a run is found later. Without counter access
+the command prints `Error: perf_event_paranoid=4 (too restrictive)` and stores nothing: quote
+that line in the "unavailable" tree below.
+
+On a hybrid CPU the two core types have different counters. Collect on the CPU you timed on and
+state the core type; a P-core tree and an E-core tree are not comparable.
 
 If the collection says "No samples collected" on an ARM host, take the level-1 shares from perf
 directly and keep the raw output:
@@ -90,9 +231,52 @@ Reason: perf_event_paranoid=4 and no root on this machine. Needed: a level-1 col
 <binary> pinned to one core, baseline and candidate.
 ```
 
+## The shared topdown server (optional)
+
+Runs collected on your machine stay in the `--db` file you named. A shared topdown server holds
+runs pushed from many machines, including the maintainers' reference baselines listed in
+[BASELINES.md](BASELINES.md), so you can put your candidate next to them. Nothing in the minimum
+loop needs it.
+
+- Access is by credentials that the organiser hands out; they go in a private file outside the
+  repository ([TOPDOWN-SHARED.md](TOPDOWN-SHARED.md)), never in a report or a commit. Without
+  them, write "not pushed: no server access" in the report.
+- `scripts/topdown_shared.py status` says whether it is configured and reachable, and as which
+  user.
+- `scripts/topdown_shared.py push RUN_ID --db PATH` pushes one local run, for example
+  `--db experiments/<EXP>/tma.db`. Record the run id in the report.
+- The list and query tools show only runs that **started in the last 24 hours** unless told
+  otherwise. To see older runs, such as the baselines, pass `last_hours`:
+
+  ```bash
+  scripts/topdown_shared.py call list_profiling_runs '{"last_hours":168}'
+  ```
+
+  An empty list usually means the window is too short, not that the server is empty.
+
 ## What to hand in
 
-One experiment folder under `experiments/`, written from the experiment template, with the exact
-commands, the baseline, the run count, the variance, the result, the decision and the paths you
-rejected. Use an identifier that cannot collide with the maintainers' numbering, such as
-`EXP-<your initials>-01`, and do not edit the summary counts in the README.
+One experiment folder, `experiments/<EXP>/`, holding:
+
+- `README.md`, written from [the experiment template](../experiments/TEMPLATE.md): the
+  hypothesis, the change, the gate result, the exact commands, the machine, the A/A noise floor,
+  the baseline-versus-candidate table, the profile and TMA evidence or why there is none, the
+  cpu-perf consultation ([PERFORMANCE-MCP.md](PERFORMANCE-MCP.md)), the verdict and the paths
+  you rejected;
+- the raw results: the `runs-aa/` and `runs-ab/` directories, and any `tma.db`, folded stacks or
+  disassembly you refer to. `perf.data` files are large and ignored by git; keep the folded
+  stacks instead.
+
+Then add one entry to `experiments/EXPERIMENTS.md` under "Participant experiments": the
+identifier, the title, the date, the verdict and a link to the folder. A rejected experiment is
+logged exactly like an accepted one.
+
+Use an identifier that cannot collide with the maintainers' numbering (`EXP-NNN`, `SEC-NNN`) or
+with another participant: `EXP-<your initials>-01`, `-02`, and so on. If someone in your group
+shares your initials, add a letter (`EXP-JSM-01`). Use the same identifier as the `experiment`
+label on anything you push to a shared server, where every participant's runs sit side by side.
+Do not edit the summary counts in the README.
+
+The change itself stays on a branch of your fork of the submodule, or as a patch file in the
+experiment folder (`git -C t-digest-c diff > experiments/<EXP>/change.patch`); it is committed in
+the submodule only on ACCEPT.

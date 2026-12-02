@@ -41,9 +41,10 @@ primary sources as a disclosed fallback, and restore MCP use when possible. Neve
 claim a consultation happened when it did not. Keep indexing and retrieval off the
 benchmark runner; the immutable referee and existing acceptance gates remain.
 
-The `cpu-perf`, `topdown` and `pyroscope` servers are already wired for Claude and Codex; see
-[docs/MCP-SETUP.md](docs/MCP-SETUP.md) for how they start and where topdown stores runs, and
-[docs/PYROSCOPE.md](docs/PYROSCOPE.md) for pushing and reading sampling profiles.
+The `cpu-perf`, `topdown`, `pyroscope` and `topdown-shared` servers are already wired for Claude
+and Codex; see [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for how they start and where topdown stores
+runs, [docs/PYROSCOPE.md](docs/PYROSCOPE.md) for pushing and reading sampling profiles, and
+[docs/TOPDOWN-SHARED.md](docs/TOPDOWN-SHARED.md) for pushing TMA runs to the shared server.
 
 Not a maintainer (an exercise participant, a new team member, an outside contributor)? Read
 [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md) first: it says what to do without the benchmark fleet or the
@@ -77,11 +78,21 @@ Reports written before this rule are not rewritten.
 3. A fresh soak (≥ 15 min per target) surfacing no new finding in the same area.
 4. The finding's entry in `security/FINDINGS.md` updated with the fix and the commit.
 
-**Performance changes** must pass both:
+**Performance changes** must first pass the correctness gate, `scripts/perf-gate.sh`: the referee
+files untouched, the unit suite green under AddressSanitizer and in the release build, and
+(`FUZZ=1`) the fuzz corpus replay failing exactly the tests it failed before the change — it is
+red at the baseline on purpose, so "no new failure" is the rule, not "green". Then both:
 
-1. **Benchmark** — same-session base vs patch, `tests/benchmark/histogram_benchmark.cpp`.
-   ≥ +2% on the targeted path, no regression > 1% elsewhere.
-2. **Profile** — confirm the expected bottleneck actually shifted.
+1. **Benchmark** — same-session base vs patch, `tests/benchmark/histogram_benchmark.cpp`,
+   built with `scripts/perf-build.sh` and run interleaved with `scripts/perf_bench.py`.
+   ≥ +2% on the targeted path, no regression > 1% elsewhere, and beyond the A/A noise floor
+   measured in the same session.
+2. **Profile** — confirm the expected bottleneck actually shifted. Profile a
+   `PROFILE=1 scripts/perf-build.sh` build (release flags plus `-g -fno-omit-frame-pointer`)
+   with `perf record --call-graph fp`; never the library's `ENABLE_PROFILE` / `make profile`
+   build, which drops `-DNDEBUG`.
+
+The commands, in order, are in [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#the-loop-in-commands).
 
 Before any upstream PR: the adversarial review must return MERGE-READY.
 
@@ -95,7 +106,8 @@ Before any upstream PR: the adversarial review must return MERGE-READY.
   a standalone repro and say so in the commit; if it is right, fix the library.
 - **Reproduce before reporting.** Every entry in `security/FINDINGS.md` must have a minimal
   standalone repro that was actually run — never one inferred from reading the source.
-- Correctness first: `ctest` before benchmarking, never benchmark broken code.
+- Correctness first: `scripts/perf-gate.sh` before benchmarking, never benchmark broken code.
+  (The library's own `make` and `make test` do not build the unit test on current toolchains.)
 - New fuzz findings get a **minimized** input in `t-digest-c/tests/fuzz/regressions/`
   (`-minimize_crash=1`), named for the bug, not the hash.
 - Log every experiment in `experiments/EXPERIMENTS.md`, failures included.
@@ -147,9 +159,12 @@ Runs locally; no remote runners.
 
 - `cmake` ≥ 3.10, `make`, `clang` (libFuzzer + sanitizers), `gcc`
 - `perf` for the performance track — `sudo apt install linux-tools-generic`
-- `python3` ≥ 3.10
+- `python3` ≥ 3.10, `taskset`; [uv](https://docs.astral.sh/uv/) for the MCP servers
 
-For perf counter access: `echo -1 | sudo tee /proc/sys/kernel/perf_event_paranoid`
+For perf counter access: `echo -1 | sudo tee /proc/sys/kernel/perf_event_paranoid`. Installing
+packages and this setting are the only things that need root; no script here calls `sudo`.
+Without it there is no profile and no TMA: [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md) says what
+to record instead.
 
 Prefer a dedicated benchmark box for soaks and long benchmarks; pin to a core (`taskset`)
 to cut variance.

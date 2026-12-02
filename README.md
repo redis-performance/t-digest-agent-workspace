@@ -103,6 +103,20 @@ Not started. The intended targets, in the order the profile is expected to rank 
 The benchmark referee is `tests/benchmark/histogram_benchmark.cpp` (google-benchmark) and is
 **immutable** — never edited to make a change look better.
 
+### Running it
+
+```bash
+scripts/perf-gate.sh                   # correctness gate: referee untouched, unit suite (ASan + release)
+scripts/perf-build.sh base             # release build of the benchmark -> build/perf-base
+scripts/perf_bench.py run --cpu 2 --rounds 5 --filter 'BM_td_add_' --out build/runs/aa base base
+scripts/perf_bench.py compare build/runs/aa        # A/A noise floor per row
+```
+
+The whole loop — baseline, A/A noise floor, change, gate, interleaved timed runs, profile, TMA,
+verdict — is in [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md), written for someone who has
+never seen this repository. Use these scripts rather than the library's own `make`, `make test`
+or `make bench`, which do not build the unit test on current toolchains.
+
 ---
 
 ## Layout
@@ -113,7 +127,8 @@ The benchmark referee is `tests/benchmark/histogram_benchmark.cpp` (google-bench
 | `t-digest-c/tests/fuzz/` | the fuzz suite (upstreamable in place) |
 | `security/FINDINGS.md` | triaged findings with repros |
 | `security/crashes/` | raw fuzzer artifacts, not committed |
-| `scripts/` | build / run / seed-generation |
+| `scripts/` | build / run / seed-generation; `perf-gate.sh`, `perf-build.sh`, `perf_bench.py` for the performance loop |
+| `docs/` | participants guide, MCP setup, TMA and profile reporting rules |
 | `experiments/` | performance experiment ledger |
 | `.workspace-memory/` | persistent agent memory, backend-agnostic |
 | `.claude/` | agent instructions and skills |
@@ -121,7 +136,9 @@ The benchmark referee is `tests/benchmark/histogram_benchmark.cpp` (google-bench
 ## Requirements
 
 - `clang` (libFuzzer + ASan/UBSan) — `gcc` works via `ENGINE=standalone`
-- `cmake` ≥ 3.10, `make`, `python3` ≥ 3.10
-- `perf` for the performance track
+- `cmake` ≥ 3.10, `make`, `python3` ≥ 3.10, `gcc`/`g++`, `taskset`
+- `perf` with counter access for profiles and TMA (optional for the timing loop;
+  [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md) covers working without it)
+- [`uv`](https://docs.astral.sh/uv/) for the MCP servers
 
 Fully OSS, runs locally, no secrets required.
