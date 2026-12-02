@@ -116,9 +116,13 @@ scripts/perf_bench.py run --cpu 2 --rounds 5 --filter 'BM_td_add_' --out build/r
 scripts/perf_bench.py compare build/runs/aa        # A/A noise floor per row
 ```
 
+To run one family by hand: `taskset -c 2 build/perf-base/tests/histogram_benchmark
+--benchmark_filter='^BM_td_add_uniform_dist/'`.
+
 The whole loop — baseline, A/A noise floor, change, gate, interleaved timed runs, profile, TMA,
 verdict — is in [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md), written for someone who has
-never seen this repository. Use these scripts rather than the library's own `make`, `make test`
+never seen this repository. Reference TMA baselines and profiles to compare against are in
+[`docs/BASELINES.md`](docs/BASELINES.md). Use these scripts rather than the library's own `make`, `make test`
 or `make bench`, which do not build the unit test on current toolchains.
 
 ---
@@ -131,7 +135,7 @@ or `make bench`, which do not build the unit test on current toolchains.
 | `t-digest-c/tests/fuzz/` | the fuzz suite (upstreamable in place) |
 | `security/FINDINGS.md` | triaged findings with repros |
 | `security/crashes/` | raw fuzzer artifacts, not committed |
-| `scripts/` | build / run / seed-generation; `perf-gate.sh`, `perf-build.sh`, `perf_bench.py` for the performance loop |
+| `scripts/` | build / run / seed-generation; `perf-gate.sh`, `perf-build.sh`, `perf_bench.py`, `tma_check.py` for the performance loop |
 | `docs/` | participants guide, MCP setup, TMA and profile reporting rules |
 | `experiments/` | performance experiment ledger |
 | `.workspace-memory/` | persistent agent memory, backend-agnostic |

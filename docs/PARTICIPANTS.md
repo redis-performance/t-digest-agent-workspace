@@ -92,8 +92,50 @@ What each piece is:
   noise floor is not a result, whatever its sign. Accepting needs a difference beyond the noise
   floor and beyond the thresholds in AGENTS.md (2% faster on the target, nothing 1% slower
   elsewhere); if your noise floor is above 2%, you can still reject or park, and you say so.
-- `compare` uses CPU time, the median over rounds. Each round is a fresh process, and the
-  benchmark draws new random input in every process, so the spread includes input variation.
+- `compare` uses CPU time, the median over rounds. Each round is a fresh process, and five of
+  the seven families seed their input from `std::random_device`, so every process times
+  different data and the A/A spread includes that input variation. Only the two `_given_array`
+  families use a fixed seed. This is the referee's behaviour and is not yours to change; more
+  rounds are the answer.
+
+### Building and running the benchmark by hand
+
+`scripts/perf-build.sh <label>` is the configuration behind the library's `make bench` target,
+build only, in its own directory:
+
+```bash
+cmake -S t-digest-c -B build/perf-base -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED=ON -DBUILD_STATIC=OFF \
+  -DENABLE_CODECOVERAGE=OFF -DBUILD_TESTS=OFF -DBUILD_BENCHMARK=ON -DBUILD_EXAMPLES=OFF -DENABLE_PROFILE=OFF
+cmake --build build/perf-base -j "$(nproc)"
+```
+
+The library is compiled `-O3 -DNDEBUG -std=c99 -fPIC` and the benchmark links the shared
+`libtdigest.so`. To run one family, or one row of it, pinned:
+
+```bash
+build/perf-base/tests/histogram_benchmark --benchmark_list_tests
+taskset -c <cpu> build/perf-base/tests/histogram_benchmark --benchmark_filter='^BM_td_merge_lognormal_dist/'       # one family, 5 rows
+taskset -c <cpu> build/perf-base/tests/histogram_benchmark --benchmark_filter='^BM_td_merge_lognormal_dist/100/'   # one row
+```
+
+For a profile or a TMA window the default run is too short and mostly setup. Every family
+builds its input before the timed loop (and the quantile, merge and trimmed-mean families a
+digest of ten million values), and google-benchmark repeats that setup for each calibration
+pass. Use one row with a long minimum time, and start collecting about 30 s after the benchmark
+so the window lands inside the timed loop:
+
+```bash
+taskset -c <cpu> build/perf-base/tests/histogram_benchmark \
+  --benchmark_filter='^BM_td_merge_lognormal_dist/100/' --benchmark_min_time=60 > /dev/null &
+BENCH=$!
+sleep 30
+# ... a 10 s collection here: `topdown collect` (TMA, below) or `perf record -p $BENCH -- sleep 10`
+kill $BENCH
+```
+
+`--benchmark_min_time=60` worked on the reference machine ([BASELINES.md](BASELINES.md)); on a
+slower one check where the window fell: the intervals of a good run agree with each other. A
+window that overlaps setup measures the random-number generator and `td_add`, not the family.
 
 How long it takes, and when it is quiet (measured on a busy 14-CPU laptop; a quiet machine is
 faster):
@@ -195,20 +237,40 @@ are meant to have access.
 
 ## TMA
 
-Every report needs the classification in [TMA-REPORTING.md](TMA-REPORTING.md). Start the
-benchmark pinned to a core, then, while it runs:
+Every report needs the classification in [TMA-REPORTING.md](TMA-REPORTING.md). Start one
+benchmark row pinned to a core with `--benchmark_min_time=60`, wait about 30 s
+([above](#building-and-running-the-benchmark-by-hand)), then, while it runs:
 
 ```bash
-uvx --from topdown-profiler==0.3.3 topdown collect --process <binary name> --level 1 --duration 10s \
-  --db experiments/<EXP>/tma.db --label experiment=<EXP> --label variant=baseline
+uvx --from topdown-profiler==0.3.3 topdown collect --process histogram_benchmark --level 1 --duration 10s \
+  --db experiments/<EXP>/tma.db --label experiment=<EXP> --label variant=baseline --label row=<row> \
+  --label git=<t-digest-c short sha> --label node=<generic name> --label platform=<generic arch>
 uvx --from topdown-profiler==0.3.3 topdown query --run-id <run id> --db experiments/<EXP>/tma.db
 ```
 
-The `topdown` MCP server offers the same as `collect_topdown`, `list_profiling_runs` and
-`query_bottlenecks`. ARM Linux reports level 1 only. Add `--label git=<target commit> --label
-platform=<generic arch>` as well; labels are how a run is found later. Without counter access
-the command prints `Error: perf_event_paranoid=4 (too restrictive)` and stores nothing: quote
-that line in the "unavailable" tree below.
+- **Always pass `node` and `platform`.** By default topdown writes the machine's hostname into
+  the `node` label, and into `platform` when it finds no cloud instance type. Labels travel with
+  a pushed run, and every tenant of the shared server can read every run. Use a neutral alias
+  such as `node=laptop-1 platform=x86_64-hybrid-ecore`; [BASELINES.md](BASELINES.md) does the
+  same.
+- `row` is the family name without `BM_` (`td_add_uniform_dist`), as in BASELINES.md, so your run
+  can be found next to the baseline of the same row.
+- **Check the run before you trust or push it.** Each one-second interval must have all four
+  shares, summing to about 100:
+
+  ```bash
+  uvx --from topdown-profiler==0.3.3 topdown export --run-id <run id> --db experiments/<EXP>/tma.db -o experiments/<EXP>/run.json
+  scripts/tma_check.py experiments/<EXP>/run.json
+  ```
+
+  On a shared machine, another user of the counters (someone's `perf stat --topdown -a`) makes
+  perf drop columns, and topdown then files a value under the wrong category. `topdown query`
+  shows only the run's averages and hides it. A run that fails the check is collected again,
+  not repaired.
+- The `topdown` MCP server offers the same as `collect_topdown`, `list_profiling_runs` and
+  `query_bottlenecks`. ARM Linux reports level 1 only.
+- Without counter access the command prints `Error: perf_event_paranoid=4 (too restrictive)`
+  and stores nothing: quote that line in the "unavailable" tree below.
 
 On a hybrid CPU the two core types have different counters. Collect on the CPU you timed on and
 state the core type; a P-core tree and an E-core tree are not comparable.
@@ -255,6 +317,15 @@ loop needs it.
   ```
 
   An empty list usually means the window is too short, not that the server is empty.
+- The list returns **at most the 20 most recent matches, from every tenant together**. Filter by
+  labels, and narrow to one row when a set is larger than 20 (the baseline is 21 runs):
+
+  ```bash
+  scripts/topdown_shared.py call list_profiling_runs \
+    '{"last_hours":168, "labels":{"tenant":"<tenant>", "experiment":"<EXP>", "row":"td_add_uniform_dist"}}'
+  ```
+
+  BASELINES.md gives the exact labels and run ids of the baselines. Compare by run id.
 
 ## What to hand in
 
