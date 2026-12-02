@@ -111,7 +111,7 @@ A full-suite A/A plus A/B at five rounds is over an hour: filter.
 
 ### A laptop, a shared machine, a hybrid CPU
 
-The maintainers' numbers come from a tuned benchmark host. Yours will not, and the method
+The maintainer rules assume a tuned benchmark host. You will not have one, and the method
 still works if you report what you had:
 
 - **Pick the CPU and keep it.** On Intel hybrid parts the core types differ by a large factor.
@@ -154,9 +154,9 @@ cmake --build build/perf-base-prof -j "$(nproc)"
 Do not use the library's `ENABLE_PROFILE` option or `make profile` for this: it removes
 `-DNDEBUG` from the C and C++ release flags, so everything guarded by `NDEBUG` is compiled back
 in, and it adds compiler report flags. The profile would then describe a build with different
-flags from the one you timed. The frame-pointer build is not the timed
-binary either (one register fewer); say in the report that the profile comes from the `-prof`
-build, and if a result hinges on it, time the `-prof` pair as well.
+flags from the one you timed. The frame-pointer build is not the timed binary either (one
+register fewer); say in the report that the profile comes from the `-prof` build, and if a
+result hinges on it, time the `-prof` pair as well.
 
 ```bash
 perf record -e cycles:u -F 999 --call-graph fp -o run.data -- \

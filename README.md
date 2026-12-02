@@ -8,6 +8,10 @@ Two tracks, same method: profiled, evidence-based changes, every one pre-cleared
 upstream merge by an adversarial review. Every experiment is logged; failures are as
 valuable as wins.
 
+> **New here, or taking part in an exercise?** Start with
+> [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md): what you need, the whole performance loop in
+> commands, and which maintainer rules do not apply to you.
+
 > **Minimum model: Opus 4.8** for every agent in every phase.
 > **Public repo:** no secrets, credentials, tokens, private IPs, customer names, Slack, or
 > ticket references anywhere in this tree.
