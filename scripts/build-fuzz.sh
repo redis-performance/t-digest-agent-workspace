@@ -2,7 +2,7 @@
 # Build the t-digest fuzz targets.
 #
 #   scripts/build-fuzz.sh                    # clang + libFuzzer + ASan/UBSan
-#   ENGINE=standalone CC=gcc scripts/build-fuzz.sh
+#   ENGINE=standalone CC=gcc scripts/build-fuzz.sh   # no clang needed: g++ is used with gcc
 #   SANITIZERS=memory scripts/build-fuzz.sh  # MSan (needs an MSan-instrumented libc++)
 #   SANITIZERS= scripts/build-fuzz.sh        # no sanitizer (fast, for long soak runs)
 #
@@ -15,7 +15,13 @@ SRC="$ROOT/t-digest-c"
 ENGINE="${ENGINE:-libfuzzer}"
 SANITIZERS="${SANITIZERS-address;undefined}"
 CC_BIN="${CC:-clang}"
-CXX_BIN="${CXX:-clang++}"
+# The C++ compiler follows the C compiler unless CXX is set: CC=gcc alone must not need clang++.
+case "$(basename "$CC_BIN")" in
+    clang*) CXX_DEFAULT="${CC_BIN/clang/clang++}" ;;
+    gcc*)   CXX_DEFAULT="${CC_BIN/gcc/g++}" ;;
+    *)      CXX_DEFAULT="c++" ;;
+esac
+CXX_BIN="${CXX:-$CXX_DEFAULT}"
 
 if [[ "$ENGINE" == "libfuzzer" && "$CC_BIN" != *clang* ]]; then
     echo "libFuzzer needs clang; set CC=clang or ENGINE=standalone" >&2
