@@ -12,7 +12,9 @@ F8 and F9 are unchanged there. The fixed items are off-limits for new work
 
 The SEC-001 record says every entry was reproduced with a minimal standalone program before it
 was written down. Those programs were **not retained**; the snippets below are what is left of
-them, and the committed evidence is the fuzz inputs: every finding is pinned in
+them. [`repros/repro.c`](repros/repro.c) was rewritten from the snippets on 2026-12-03 and run
+against the pinned library and against upstream `master`; [`repros/README.md`](repros/README.md)
+has what it printed. The fuzz inputs are committed too: every finding is pinned in
 `t-digest-c/tests/fuzz/regressions/` or reachable from the seed corpus, and `ctest` replays both
 ([Reproducing](#reproducing)).
 
@@ -194,9 +196,11 @@ src/tdigest.c:103:9: runtime error: nan is outside the range of
     representable values of type 'unsigned long'
 ```
 
-On x86-64 the cast happens to saturate in a direction that makes every one of these return
-NULL, so the *observed* behaviour today is safe. That is a property of the target, not of
-the code: on AArch64 and under an optimizer that exploits the UB, the guard can be bypassed.
+On x86-64 with clang the cast happens to saturate in a direction that makes every one of these
+return NULL. That is a property of the compiler and target, not of the code: built with gcc 15 on
+the same machine, `td_new(1e300)` and `td_new(INFINITY)` return a histogram
+([`repros/README.md`](repros/README.md)), and on AArch64 or under an optimizer that exploits the
+UB the guard can be bypassed too.
 
 **Fix:** validate the double *before* casting —
 `if (!(compression >= 1.0) || compression > (double)SOME_MAX) return 0;`
@@ -376,6 +380,7 @@ lists the failing tests. At the pin, on x86-64 (2026-12-03):
 | clang, libFuzzer, ASan + UBSan (`scripts/build-fuzz.sh`) | 7 of 8 (all but `fuzz_td_quantile_corpus`) |
 | gcc, `ENGINE=standalone`, no sanitizer (`SANITIZERS=`) | 5 of 8 (`fuzz_td_merge_regressions` and `fuzz_td_init_corpus` also pass) |
 
-So the replay does not show all nine findings without a sanitizer: F1 and F5 were reported by
-ASan and UBSan. In the no-sanitizer build `fuzz_td_init_regressions` took about three minutes on
+The replay tests group several findings each, so they do not say which finding needs a
+sanitizer; [`repros/README.md`](repros/README.md) does, one finding at a time (F1 does). In the
+no-sanitizer build `fuzz_td_init_regressions` took about three minutes on
 a 61 GB laptop (F6 maps tens of gigabytes); do not run it on a machine you share.
