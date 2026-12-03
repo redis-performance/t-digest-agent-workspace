@@ -1,10 +1,20 @@
 # t-digest-c — Fuzzing Findings
 
 Findings from the fuzz suite in [`t-digest-c/tests/fuzz/`](../t-digest-c/tests/fuzz/).
-Baseline commit: `50edef3` (`MOD-13821 Fix compression with total_weight=1`, upstream `master`).
+Baseline commit: `50edef3` (upstream pull request #39, "Fix compression with total_weight=1"),
+which was upstream `master` when the suite was written (2026-07-27). The source lines and outputs
+below are those of the pinned library.
 
-Every entry below was reproduced with a minimal standalone program before being written
-down — none is inferred from reading the source. Repro steps are exact.
+**Status against upstream `master` (`daf1f4a`, checked 2026-12-03 by reading the diff of `src/`
+since the baseline):** F2 is fixed by upstream pull request #44, F5 and F6 by #41. F1, F3, F4, F7,
+F8 and F9 are unchanged there. The fixed items are off-limits for new work
+([AGENTS.md](../AGENTS.md#the-pin-and-what-is-off-limits)).
+
+The SEC-001 record says every entry was reproduced with a minimal standalone program before it
+was written down. Those programs were **not retained**; the snippets below are what is left of
+them, and the committed evidence is the fuzz inputs: every finding is pinned in
+`t-digest-c/tests/fuzz/regressions/` or reachable from the seed corpus, and `ctest` replays both
+([Reproducing](#reproducing)).
 
 **Round 1** (initial suite bring-up) found **9 issues** — 8 within the first two minutes of
 fuzzing, of which **2 are memory-safety bugs** and **3 are undefined behaviour** flagged by
@@ -16,19 +26,18 @@ to untrusted input: the *compression* parameter, the *values and weights* being 
 
 | # | Severity | Where | What |
 |---|----------|-------|------|
-| [F1](#f1) | **High** | `td_centroids_weight_at` | Unbounded index → heap OOB read |
-| [F2](#f2) | **High** | `td_free` | `td_free(NULL)` dereferences NULL |
-| [F3](#f3) | **High** | `_tdigest_long_long_add_safe` | Signed overflow *inside the overflow guard*; negative weights accepted |
-| [F4](#f4) | **High** | `td_compress` | `double`→`long long` out-of-range conversion corrupts `merged_weight` |
-| [F5](#f5) | **Medium** | `cap_from_compression` | Float-cast-overflow on NaN / negative / huge compression |
-| [F6](#f6) | **Medium** | `td_init` | `size_t` capacity truncated into `int cap` → multi-GB alloc, unusable digest |
-| [F7](#f7) | **Medium** | `td_quantiles` | No range validation; disagrees with `td_quantile` on invalid `q` |
-| [F8](#f8) | **Low** | `td_quantile` | `q = NaN` returns a value instead of NaN |
-| [F9](#f9) | **Medium** | `td_cdf` | Multiply-before-divide overflows the interpolation → `cdf` returns `inf` |
+| [F1](#f1--heap-buffer-overflow-in-td_centroids_weight_at-high) | **High** | `td_centroids_weight_at` | Unbounded index → heap OOB read |
+| [F2](#f2--td_freenull-dereferences-null-high) | **High** | `td_free` | `td_free(NULL)` dereferences NULL. **Fixed upstream (#44)** |
+| [F3](#f3--signed-overflow-inside-the-overflow-guard-negative-weights-accepted-high) | **High** | `_tdigest_long_long_add_safe` | Signed overflow *inside the overflow guard*; negative weights accepted |
+| [F4](#f4--out-of-range-doublelong-long-conversion-in-td_compress-high) | **High** | `td_compress` | `double`→`long long` out-of-range conversion corrupts `merged_weight` |
+| [F5](#f5--float-cast-overflow-in-cap_from_compression-medium) | **Medium** | `cap_from_compression` | Float-cast-overflow on NaN / negative / huge compression. **Fixed upstream (#41)** |
+| [F6](#f6--capacity-truncated-from-size_t-into-int-medium) | **Medium** | `td_init` | `size_t` capacity truncated into `int cap` → multi-GB alloc, unusable digest. **Fixed upstream (#41)** |
+| [F7](#f7--td_quantiles-does-not-validate-q-and-disagrees-with-td_quantile-medium) | **Medium** | `td_quantiles` | No range validation; disagrees with `td_quantile` on invalid `q` |
+| [F8](#f8--td_quantileh-nan-returns-a-value-low) | **Low** | `td_quantile` | `q = NaN` returns a value instead of NaN |
+| [F9](#f9--td_cdf-returns-inf-from-an-overflowing-interpolation-medium) | **Medium** | `td_cdf` | Multiply-before-divide overflows the interpolation → `cdf` returns `inf` |
 
 ---
 
-<a name="f1"></a>
 ## F1 — heap-buffer-overflow in `td_centroids_weight_at` (High)
 
 `src/tdigest.c:678`
@@ -64,7 +73,6 @@ sentinel (`0` / `NAN`) out of range, and make the `mean_at` comparison `>=`.
 
 ---
 
-<a name="f2"></a>
 ## F2 — `td_free(NULL)` dereferences NULL (High)
 
 `src/tdigest.c:195`
@@ -85,14 +93,13 @@ ERROR: AddressSanitizer: SEGV on unknown address 0x000000000040
 SUMMARY: AddressSanitizer: SEGV src/tdigest.c:196:9 in td_free
 ```
 
-Upstream has an unmerged branch `fix-td-free-null-check` that appears to address this; it is
-not on `master` at the baseline commit.
-
 **Fix:** early-return on NULL, matching `td_reset`, which already does.
+
+**Upstream status:** fixed on upstream `master` by pull request #44 (a NULL guard at the top of
+`td_free`), merged 2026-07-29. Not in the pinned library.
 
 ---
 
-<a name="f3"></a>
 ## F3 — signed overflow inside the overflow guard; negative weights accepted (High)
 
 `src/tdigest.c:23-29`
@@ -128,7 +135,6 @@ a negative-weight centroid has no meaning in a t-digest. (The Go port took the s
 
 ---
 
-<a name="f4"></a>
 ## F4 — out-of-range `double`→`long long` conversion in `td_compress` (High)
 
 `src/tdigest.c:661`
@@ -165,7 +171,6 @@ against `LLONG_MAX` explicitly before assigning.
 
 ---
 
-<a name="f5"></a>
 ## F5 — float-cast-overflow in `cap_from_compression` (Medium)
 
 `src/tdigest.c:102-108`
@@ -197,9 +202,11 @@ the code: on AArch64 and under an optimizer that exploits the UB, the guard can 
 `if (!(compression >= 1.0) || compression > (double)SOME_MAX) return 0;`
 (the `!(x >= 1.0)` form rejects NaN too).
 
+**Upstream status:** fixed on upstream `master` by pull request #41, which rejects a non-finite,
+non-positive or larger-than-`INT_MAX` compression before any cast. Not in the pinned library.
+
 ---
 
-<a name="f6"></a>
 ## F6 — capacity truncated from `size_t` into `int` (Medium)
 
 `src/tdigest.c:171` — `histogram->cap = capacity;` assigns a `size_t` to `int cap`.
@@ -222,9 +229,11 @@ is accepted, the object looks valid, and nothing reports an error until the firs
 **Fix:** make `cap` a `size_t` (or bound compression so the capacity provably fits an `int`
 and reject above that).
 
+**Upstream status:** fixed on upstream `master` by pull request #41, which computes the capacity
+in 64 bits and rejects one above `INT_MAX`. Not in the pinned library.
+
 ---
 
-<a name="f7"></a>
 ## F7 — `td_quantiles` does not validate `q`, and disagrees with `td_quantile` (Medium)
 
 `src/tdigest.c:448-494`
@@ -259,7 +268,6 @@ out-of-range entries.
 
 ---
 
-<a name="f8"></a>
 ## F8 — `td_quantile(h, NaN)` returns a value (Low)
 
 `q < 0.0 || q > 1.0` is false for NaN, so NaN falls through the validation and out the far
@@ -271,7 +279,6 @@ side of the interpolation as an ordinary-looking number.
 
 ---
 
-<a name="f9"></a>
 ## F9 — `td_cdf` returns `inf` from an overflowing interpolation (Medium)
 
 `src/tdigest.c:333`
@@ -347,7 +354,8 @@ Checked and cleared, recorded so they are not re-litigated:
   t-digest gives no guarantee here in general.
 - **`td_qsort` on all-equal input.** The central-pivot partition degrades to one recursion
   level per element, but for `cap`-bounded arrays (≤ 6·compression+10) the depth stayed
-  well inside the stack. Worth revisiting for very large compressions.
+  well inside the stack. Upstream has since replaced the sorter (pull request #45, an introsort
+  with a three-way partition), so this is closed and off-limits here.
 - **Rank accuracy.** Measured worst-case rank error over adversarial distributions:
   0.134 at compression 100, 0.051 at 300, 0.013 at 1000. Consistent with the ~1/compression
   scaling t-digest promises; the fuzzer's bound is set at ~3× these.
@@ -360,4 +368,14 @@ scripts/run-fuzz.sh                      # all four targets, 60s each
 ```
 
 Every finding above is pinned in `t-digest-c/tests/fuzz/regressions/` or reachable from the
-seed corpus, and `ctest` replays both.
+seed corpus, and `ctest` replays both. `FUZZ=1 scripts/perf-gate.sh base` runs the replay and
+lists the failing tests. At the pin, on x86-64 (2026-12-03):
+
+| Build | Failing replay tests |
+|---|---|
+| clang, libFuzzer, ASan + UBSan (`scripts/build-fuzz.sh`) | 7 of 8 (all but `fuzz_td_quantile_corpus`) |
+| gcc, `ENGINE=standalone`, no sanitizer (`SANITIZERS=`) | 5 of 8 (`fuzz_td_merge_regressions` and `fuzz_td_init_corpus` also pass) |
+
+So the replay does not show all nine findings without a sanitizer: F1 and F5 were reported by
+ASan and UBSan. In the no-sanitizer build `fuzz_td_init_regressions` took about three minutes on
+a 61 GB laptop (F6 maps tens of gigabytes); do not run it on a machine you share.

@@ -1,9 +1,15 @@
-# Working here without the fleet
+# Working here: the loop in commands
 
-For anyone running an experiment in this workspace who is not a maintainer: an exercise
-participant, a new team member, an outside contributor. It says what you need, what to do when a
-shared service is not available to you, and which maintainer rules do not apply to you.
-[AGENTS.md](../AGENTS.md) still holds for everything else.
+For anyone running an experiment in this workspace for the first time: an exercise participant, a
+new team member, an outside contributor. It says what you need, the commands behind each stage of
+the loop, and what to do when a shared service or hardware counters are not available to you.
+
+The rules are in [AGENTS.md](../AGENTS.md). **The loop itself — idea, coordinator, population of
+three proposals, vote, benchmark, second verification, verdict, records — and the accept rule are
+defined there, in ["The optimization loop"](../AGENTS.md#the-optimization-loop), and nowhere
+else.** The `optimize` skill (`.claude/skills/optimize/SKILL.md`, the same file under
+`.agents/skills/` for Codex) is the coordinator's procedure for one round. This guide explains the
+commands that the skill runs.
 
 ## Get the code
 
@@ -28,19 +34,29 @@ remotes are not yours to push to. Nothing is opened upstream unless a maintainer
 - Hardware counters. Most cloud VMs, containers and laptops under a hypervisor do not expose
   them. Apple silicon has its own path in topdown-profiler and is not comparable with Linux TMA.
 
-## Which rules change for you
+## What is the same for everyone
 
-| Maintainer rule | For you |
-|---|---|
-| Benchmarks run on the benchmark fleet, never a workstation | Run on the machine you have. State the CPU model, the core you pinned to, and what else was running. A result from an untuned machine can support a decision only with its own measured noise floor (an A/A run of the same binary). |
-| Read the `.workspace-memory` and handoff files at session start | Skip them. They are maintainer state. Read AGENTS.md, the experiment log and the experiment template. |
-| A minimum model for every agent | Use the agent you have, and name it and its version in the report. |
-| Token ledger in each experiment record | Fill it if your agent reports usage; otherwise write "not recorded". |
+There is no separate rule set for maintainers. A few points that newcomers ask about:
 
-Everything about method stays: a correctness gate before any measurement, the benchmark harness
+- **The machine.** Run on the machine you have. State the CPU model, the core you pinned to and
+  what else was running. A result supports a decision only with its own noise floor, measured the
+  same day on the same machine (an A/A run of the same binary).
+- **The model.** AGENTS.md names the expected models. If you have a different agent, use it, and
+  name it and its version in the record.
+- **Token usage.** Record it if your agent reports it; otherwise write "not recorded".
+- **Upstream.** Nothing is opened against the upstream repository by a participant.
+- **Off-limits.** Upstream has already changed parts of the library since the commit pinned here
+  (the sorter `td_qsort` among them). [AGENTS.md](../AGENTS.md#the-pin-and-what-is-off-limits)
+  lists them; do not spend a round there.
+
+Everything about method holds: a correctness gate before any measurement, the benchmark harness
 left unedited, repeated and interleaved runs, variance reported, negative results recorded.
 
 ## The loop, in commands
+
+These are the commands of loop stages 6 to 9 (benchmark, improvement, second verification,
+verdict) plus the baseline and A/A that the coordinator needs for the brief. The population and
+the vote come between step 2 and step 3 below; the `optimize` skill has them.
 
 Everything runs from the repository root. Builds go to `build/`, which git ignores. Do not use
 the library's own `make`, `make test`, `make bench` or `make profile`: on current toolchains the
@@ -59,7 +75,7 @@ scripts/perf-build.sh base            # -> build/perf-base (about a minute the f
 scripts/perf_bench.py run --cpu <cpu> --rounds 5 --filter 'BM_td_add_' --out experiments/$EXP/runs-aa base base
 scripts/perf_bench.py compare experiments/$EXP/runs-aa
 
-# 3. One change in t-digest-c/src/ (never under t-digest-c/tests/), then gate and build it.
+# 3. The change the population agreed on, in t-digest-c/src/ (never under t-digest-c/tests/); gate and build it.
 FUZZ=1 scripts/perf-gate.sh cand
 scripts/perf-build.sh cand            # -> build/perf-cand
 
@@ -78,7 +94,8 @@ What each piece is:
   `t-digest-c/tests/` or the CMake files differs from the commit this workspace pins.
 - **The correctness gate** is `scripts/perf-gate.sh`: the unit suite must pass under
   AddressSanitizer and in the optimized build. The fuzz corpus replay (`FUZZ=1`) is red at the
-  baseline on purpose (seven of its eight tests reproduce open security findings), so its rule
+  pinned commit on purpose (with the clang build seven of its eight tests reproduce the security
+  findings of that commit), so its rule
   is "the same tests fail before and after", which the script checks against the run named
   `base`. Keep the compiler the same for both runs: the clang and gcc builds of the fuzz
   targets do not fail the same tests.
@@ -89,9 +106,10 @@ What each piece is:
 - **The noise floor** of a row is the larger of the A/A difference between the two medians and
   half the spread (max minus min, over the median) of the repeated runs on either side.
   `compare` prints it per row. A baseline-versus-candidate difference smaller than the row's
-  noise floor is not a result, whatever its sign. Accepting needs a difference beyond the noise
-  floor and beyond the thresholds in AGENTS.md (2% faster on the target, nothing 1% slower
-  elsewhere); if your noise floor is above 2%, you can still reject or park, and you say so.
+  noise floor is not a result, whatever its sign. The rule for "Improvement?" is step 7 of
+  [the loop in AGENTS.md](../AGENTS.md#the-optimization-loop); `compare --noise` prints the delta
+  and the floor per row for it. If your noise floor is above 2%, a 2% effect cannot be shown, and
+  you say so.
 - `compare` uses CPU time, the median over rounds. Each round is a fresh process, and five of
   the seven families seed their input from `std::random_device`, so every process times
   different data and the A/A spread includes that input variation. Only the two `_given_array`
@@ -153,8 +171,8 @@ A full-suite A/A plus A/B at five rounds is over an hour: filter.
 
 ### A laptop, a shared machine, a hybrid CPU
 
-The maintainer rules assume a tuned benchmark host. You will not have one, and the method
-still works if you report what you had:
+You will probably not have a tuned benchmark host. The method still works if you report what you
+had:
 
 - **Pick the CPU and keep it.** On Intel hybrid parts the core types differ by a large factor.
   `cat /sys/devices/cpu_core/cpus /sys/devices/cpu_atom/cpus` lists the performance and the
@@ -167,8 +185,9 @@ still works if you report what you had:
 - **Do not change system settings you cannot change back or do not own** (governor, turbo, SMT).
   Report them instead.
 - **Trust the A/A, not your expectation.** On the laptop this guide was checked on, with other
-  work running, the A/A noise floor of the `td_add` rows was 12% to 26%. A 2% effect cannot be
-  seen there; the honest verdict is REJECT or PARK with "within noise, floor N%". More rounds
+  work running, the A/A noise floor of the `td_add` rows was 12% to 26% (that run directory was
+  not retained). A 2% effect cannot be seen there; the honest verdict is REJECT, "within noise,
+  floor N%". More rounds
   (`--rounds 10`, or `--append` to add to a directory) narrow the median but do not remove a
   noisy neighbour.
 
@@ -227,9 +246,9 @@ the experiment report, under the profile step:
   (`objdump -d --no-show-raw-insn build/perf-base/src/libtdigest.so | awk '/<td_add>:/,/^$/'`).
   It shows whether the compiler emitted different code; it does not show where time goes.
 
-Without a profile the second validation step in AGENTS.md is not met, so the verdict cannot be
-ACCEPT: a timing result beyond the noise floor is PARK ("needs a profile"), anything else is
-REJECT.
+Without a profile or a top-down collection the second empirical verification of the loop cannot
+be made, so, as AGENTS.md says, the strongest verdict on such a machine is PARK: a timing result
+that passes "Improvement?" is PARK ("needs a profile"), one that does not is REJECT.
 
 The shared Pyroscope server ([PYROSCOPE.md](PYROSCOPE.md)) is optional. Without access, skip the
 push and write "not pushed: no server access" in the report. Ask whoever gave you the task if you
@@ -331,6 +350,8 @@ loop needs it.
 
 One experiment folder, `experiments/<EXP>/`, holding:
 
+- `population/`: `brief.md`, `proposal-1.md` to `proposal-3.md` and `votes.md`. A round without
+  them did not happen;
 - `README.md`, written from [the experiment template](../experiments/TEMPLATE.md): the
   hypothesis, the change, the gate result, the exact commands, the machine, the A/A noise floor,
   the baseline-versus-candidate table, the profile and TMA evidence or why there is none, the
@@ -352,4 +373,5 @@ Do not edit the summary counts in the README.
 
 The change itself stays on a branch of your fork of the submodule, or as a patch file in the
 experiment folder (`git -C t-digest-c diff > experiments/<EXP>/change.patch`); it is committed in
-the submodule only on ACCEPT.
+the submodule only on ACCEPT. Revert the working tree otherwise
+(`git -C t-digest-c checkout -- src`).

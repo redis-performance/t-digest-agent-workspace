@@ -31,6 +31,7 @@ That matters: with 400 identical samples, 0.0 is a correct answer for every `q`,
 single-rank formulation reports every answer as wrong. The first version of this oracle did
 exactly that and produced a false positive on the `q-tight-cluster` seed.
 
-If you change the bound, re-run the calibration and update this table.
+The calibration program and its raw output were not retained; the table is the record. If you
+change the bound, re-run the calibration, commit the program, and update this table.
 
 See [[fuzzing-environment]].

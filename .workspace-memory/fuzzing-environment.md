@@ -25,7 +25,7 @@ otherwise — with a low-key message that reads like a completed clean run. A tr
 Build knobs that matter:
 - `-DFUZZ_RECOVER=ON` for triage sweeps: adds `-fsanitize-recover=all` so one pass enumerates
   every distinct UB site instead of halting at the first. Default halts, so CI fails loudly.
-- `-fork=2 -ignore_crashes=1` for soaks, so one known finding does not end a 15-minute run.
+- `-fork=2 -ignore_crashes=1` for soaks, so one known finding does not end a soak.
 
 `scripts/run-fuzz.sh` sets all of this. Prefer it over invoking the binaries directly.
 
