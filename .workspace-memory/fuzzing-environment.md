@@ -27,6 +27,9 @@ Build knobs that matter:
   every distinct UB site instead of halting at the first. Default halts, so CI fails loudly.
 - `-fork=2 -ignore_crashes=1` for soaks, so one known finding does not end a soak.
 
-`scripts/run-fuzz.sh` sets all of this. Prefer it over invoking the binaries directly.
+`scripts/run-fuzz.sh` sets the environment variables and creates the corpus directory, and
+passes the soak flags only with `SOAK=1` (`SOAK=1 JOBS=2 scripts/run-fuzz.sh`); without it the
+script runs `-jobs`, and each job stops at its first crash. Prefer it over invoking the binaries
+directly.
 
 See [[tdigest-baseline]].

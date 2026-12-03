@@ -23,7 +23,8 @@ remotes are not yours to push to. Nothing is opened upstream unless a maintainer
 ## What you need
 
 - `git`, `gcc` and `g++`, `cmake` 3.10 or later, `make`, `python3` 3.10 or later, `taskset`
-  (util-linux). `clang` is only needed for the libFuzzer build; the scripts fall back to `gcc`.
+  (util-linux). `clang` is only needed for the libFuzzer build; without it the gate
+  (`FUZZ=1 scripts/perf-gate.sh`) falls back to `gcc` by itself.
 - [uv](https://docs.astral.sh/uv/) for the MCP servers ([MCP-SETUP.md](MCP-SETUP.md)).
 - Linux `perf` with counter access for profiles and TMA. Check what you have:
   `cat /proc/sys/kernel/perf_event_paranoid`. It has to be 1 or lower (Ubuntu ships 4);
@@ -75,7 +76,7 @@ scripts/perf-build.sh base            # -> build/perf-base (about a minute the f
 scripts/perf_bench.py run --cpu <cpu> --rounds 5 --filter 'BM_td_add_' --out experiments/$EXP/runs-aa base base
 scripts/perf_bench.py compare experiments/$EXP/runs-aa
 
-# 3. The change the population agreed on, in t-digest-c/src/ (never under t-digest-c/tests/); gate and build it.
+# 3. The change the population agreed on, in t-digest-c/src/*.c and *.h only; gate and build it.
 FUZZ=1 scripts/perf-gate.sh cand
 scripts/perf-build.sh cand            # -> build/perf-cand
 
@@ -89,9 +90,11 @@ git -C t-digest-c checkout -- src
 
 What each piece is:
 
-- **The harness you cannot edit** is `t-digest-c/tests/benchmark/histogram_benchmark.cpp`, with
-  the unit and fuzz suites. `scripts/perf-gate.sh` refuses to continue if anything under
-  `t-digest-c/tests/` or the CMake files differs from the commit this workspace pins.
+- **What you may edit** is `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. The harness is
+  `t-digest-c/tests/benchmark/histogram_benchmark.cpp` with the unit and fuzz suites, and the
+  build files count with it. `scripts/perf-gate.sh` refuses to continue if anything under
+  `t-digest-c/tests/`, or `CMakeLists.txt`, `src/CMakeLists.txt`, `cmake/` or the `Makefile`,
+  differs from the commit this workspace pins, or if there is a new file under `tests/`.
 - **The correctness gate** is `scripts/perf-gate.sh`: the unit suite must pass under
   AddressSanitizer and in the optimized build. The fuzz corpus replay (`FUZZ=1`) is red at the
   pinned commit on purpose (with the clang build seven of its eight tests reproduce the security
