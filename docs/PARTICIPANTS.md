@@ -94,7 +94,8 @@ What each piece is:
   `t-digest-c/tests/benchmark/histogram_benchmark.cpp` with the unit and fuzz suites, and the
   build files and the bundled benchmark library count with it. `scripts/perf-gate.sh` refuses to
   continue if anything in `t-digest-c/` other than `src/*.c` and `src/*.h` differs from the commit
-  this workspace pins, or if a file was added anywhere else; `scripts/perf-build.sh` checks again.
+  this workspace pins, or if a file was added anywhere else (`t-digest-c/build/` excepted) or
+  hidden from git with an index flag; `scripts/perf-build.sh` checks again.
 - **The correctness gate** is `scripts/perf-gate.sh`: the unit suite must pass under
   AddressSanitizer and in the optimized build. The fuzz corpus replay (`FUZZ=1`) is red at the
   pinned commit on purpose (with the clang build seven of its eight tests reproduce the security

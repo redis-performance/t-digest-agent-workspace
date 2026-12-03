@@ -151,7 +151,7 @@ coordinator's procedure for one round. Its commands — baseline, A/A noise floo
 interleaved timed runs, profile, TMA — are in [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md),
 written for someone who has never seen this repository. Reference TMA baselines and profiles to compare against are in
 [`docs/BASELINES.md`](docs/BASELINES.md). Use these scripts rather than the library's own `make`, `make test`
-or `make bench` ([why](docs/PARTICIPANTS.md#the-loop-in-commands)).
+or `make bench` ([why](docs/PARTICIPANTS.md#working-here-the-loop-in-commands)).
 
 ---
 

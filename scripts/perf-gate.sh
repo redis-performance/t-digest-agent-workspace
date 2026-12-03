@@ -9,8 +9,9 @@
 # First it checks that nothing but the library's own source changed: in t-digest-c/, a performance
 # change may touch src/*.c and src/*.h and nothing else. Every other difference from the pinned
 # commit is refused: the tests, the benchmark, the fuzz suite, the bundled benchmark library
-# (tests/vendor), every build file, and any new file (ignored names included; build/ is the one
-# exception). A build-flag change would otherwise look like a speed-up.
+# (tests/vendor), every build file, and any new file (ignored names included; t-digest-c/build/ is
+# the one exception), and any file hidden from git with an index flag. A build-flag change would
+# otherwise look like a speed-up.
 #   REFEREE_ONLY=1 scripts/perf-gate.sh  # only that check (scripts/perf-build.sh runs it too)
 # The unit suite (tests/unit/td_test.c) must pass in both builds. The release build is the one
 # with the optimizer on, which is what a performance change is timed with.
@@ -34,6 +35,7 @@ mkdir -p "$ROOT/build"
 
 # Only src/*.c and src/*.h are the candidate's to edit. Everything else in t-digest-c/ must be
 # byte-identical to the commit this workspace pins, and nothing may be added.
+export GIT_NO_REPLACE_OBJECTS=1
 PINNED="$(git -C "$ROOT" ls-tree HEAD t-digest-c | awk '{print $3}')"
 ALLOWED='^src/[^/]+\.[ch]$'
 # Tracked files that differ from the pin; a nested submodule counts when its commit moved or its
@@ -41,9 +43,18 @@ ALLOWED='^src/[^/]+\.[ch]$'
 changed="$(git -C "$SRC" diff --name-only --ignore-submodules=none "$PINNED" -- . | grep -Ev "$ALLOWED" || true)"
 # New files, ignored names included. build/ (an in-tree build some documents use) is not source.
 added="$(git -C "$SRC" ls-files --others -- . | grep -Ev "$ALLOWED|^build/" || true)"
-if [[ -n "$changed$added" ]]; then
+# Index entries marked assume-unchanged or skip-worktree are invisible to the comparison above, so
+# any such mark is refused, in the library and in the bundled benchmark library.
+hidden=""
+for repo in "$SRC" "$SRC/tests/vendor/google/benchmark"; do
+    [[ -e "$repo/.git" ]] || continue
+    marks="$(git -C "$repo" ls-files -v | grep -v '^H ' || true)"
+    [[ -n "$marks" ]] && hidden+="$marks"$'\n'
+done
+if [[ -n "$changed$added$hidden" ]]; then
     [[ -n "$changed" ]] && printf 'changed: %s\n' $changed >&2
     [[ -n "$added" ]] && printf 'new:     %s\n' $added >&2
+    [[ -n "$hidden" ]] && printf 'hidden from git (assume-unchanged or skip-worktree):\n%s' "$hidden" >&2
     echo "GATE FAILED: t-digest-c differs from the pinned commit ${PINNED:0:7} outside src/*.c and src/*.h." >&2
     echo "In the performance loop only src/*.c and src/*.h may change. New fuzz regression inputs are a" >&2
     echo "security-track change to the referee: commit them in the submodule, move the pin in a" >&2

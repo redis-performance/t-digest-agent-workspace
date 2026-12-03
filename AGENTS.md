@@ -232,7 +232,12 @@ if you change it, re-run the calibration and record the numbers.
 - **In the performance loop** edit `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing
   else in `t-digest-c/` may change or be added — the rest is the referee, and
   `scripts/perf-gate.sh` refuses to continue if anything outside `src/*.c` and `src/*.h` differs
-  from the pinned commit, including the bundled benchmark library and new files.
+  from the pinned commit, including the bundled benchmark library and new files (a
+  `t-digest-c/build/` directory is the one exception), or if a file is hidden from git with an
+  index flag. Inside `src/`, do not add a header named like a system header, and prefix every
+  macro in `tdigest.h` with `td_` or `TD_`: the benchmark includes `tdigest.h` with `src/` on its
+  include path, so either would change how the benchmark itself compiles. Moving the pin is a
+  maintainer change and shows in the pull request.
 - **In the security track** the oracles, the unit suite and the benchmark are equally untouchable,
   with one exception: a minimized regression input is added under
   `t-digest-c/tests/fuzz/regressions/`. That is a change to the referee, made by a maintainer as
