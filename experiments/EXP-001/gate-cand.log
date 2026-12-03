@@ -1,0 +1,9 @@
+== referee unchanged since fa47431 (benchmark, unit suite, fuzz suite, build files)
+== unit suite, debug + AddressSanitizer (log: build/perf-gate-asan/gate.log)
+   20 tests, 5002006 assertions, 0 failures
+== unit suite, release (-O3) (log: build/perf-gate-release/gate.log)
+   20 tests, 5002006 assertions, 0 failures
+== fuzz corpus replay (builds the fuzz targets; under a minute, quiet while it runs)
+   7 of 8 replay tests fail (list: build/perf-gate-fuzz-cand.failed)
+   same failing set as base
+GATE PASSED (cand)

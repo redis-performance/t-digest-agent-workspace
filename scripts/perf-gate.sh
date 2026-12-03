@@ -66,9 +66,10 @@ echo "== only src/*.c and src/*.h differ from ${PINNED:0:7} (tests, benchmark li
 
 unit() { # <dir> <description> <cmake args...>
     local dir="$ROOT/build/$1" what="$2"
+    # Paths are printed relative to the repository root, so a saved gate log names no home directory.
+    echo "== unit suite, $what (log: build/$1/gate.log)"
     shift 2
     mkdir -p "$dir"
-    echo "== unit suite, $what (log: $dir/gate.log)"
     if ! { cmake -S "$SRC" -B "$dir" -DBUILD_TESTS=ON -DBUILD_BENCHMARK=OFF -DBUILD_EXAMPLES=OFF \
                -DBUILD_STATIC=OFF "$@" && cmake --build "$dir" -j "$(nproc)"; } >"$dir/gate.log" 2>&1; then
         tail -30 "$dir/gate.log" >&2
@@ -101,7 +102,7 @@ if [[ "${FUZZ:-0}" == "1" ]]; then
     grep -E '^ *[0-9]+/[0-9]+ Test' "$ROOT/build/perf-gate-fuzz-$NAME.log" | grep -v ' Passed ' |
         sed -E 's/^.*Test +#[0-9]+: ([A-Za-z0-9_]+) .*/\1/' | sort >"$failed"
     total="$(grep -cE '^ *[0-9]+/[0-9]+ Test' "$ROOT/build/perf-gate-fuzz-$NAME.log" || true)"
-    echo "   $(wc -l <"$failed") of $total replay tests fail (list: $failed)"
+    echo "   $(wc -l <"$failed") of $total replay tests fail (list: build/perf-gate-fuzz-$NAME.failed)"
     [[ "$total" -gt 0 ]] || { echo "GATE FAILED: the fuzz replay did not run" >&2; exit 1; }
     base="$ROOT/build/perf-gate-fuzz-base.failed"
     if [[ "$NAME" != "base" ]]; then

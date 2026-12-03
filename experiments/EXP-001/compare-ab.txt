@@ -1,0 +1,12 @@
+A/B: a=base  b=cand  rounds=3  metric=cpu_time, median over rounds
+delta = b vs a on time: negative is faster. spread = (max-min)/median over the rounds.
+
+row                                               a median        b median  spread a%  spread b%   delta %  verdict
+BM_td_quantile_lognormal_dist/100/10000000    5.856e+08 ns    5.094e+08 ns      26.71      60.91    -13.01  within noise (30.45%)
+BM_td_quantile_lognormal_dist/200/10000000    8.197e+08 ns    6.454e+08 ns      20.69      27.68    -21.27  faster, beyond noise (15.50%)
+BM_td_quantile_lognormal_dist/300/10000000    9.447e+08 ns     8.16e+08 ns      10.64       9.60    -13.61  within noise (18.66%)
+BM_td_quantile_lognormal_dist/400/10000000    1.135e+09 ns     1.05e+09 ns       6.63      20.55     -7.54  within noise (32.44%)
+BM_td_quantile_lognormal_dist/500/10000000    1.274e+09 ns    1.167e+09 ns     126.94      23.03     -8.39  within noise (63.47%)
+
+accept needs a delta beyond the row's noise floor AND the workspace threshold (AGENTS.md: at least
+2% faster on the targeted path, nothing more than 1% slower elsewhere).
