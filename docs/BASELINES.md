@@ -152,6 +152,12 @@ Use run ids when it matters.
 
 ## Collect the same way
 
+The baseline was built in `t-digest-c/build` with the commands below (the library's CMake file
+defaults to `Release` when no build type is given). `scripts/perf-build.sh base` is the same
+configuration in `build/perf-base`; in an experiment use that script and
+`build/perf-base/tests/histogram_benchmark`, so that nothing is built inside the submodule
+([PARTICIPANTS.md](PARTICIPANTS.md#the-loop-in-commands)).
+
 ```bash
 (cd t-digest-c && git submodule update --init --recursive && mkdir -p build && cd build && \
   cmake -DBUILD_SHARED=ON -DBUILD_STATIC=OFF -DENABLE_CODECOVERAGE=OFF -DBUILD_TESTS=OFF \
