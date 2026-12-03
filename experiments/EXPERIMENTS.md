@@ -91,13 +91,17 @@ Coordinator: Codex, following the `optimize` skill; three Codex subagents as the
 Record: [`EXP-001/README.md`](EXP-001/README.md); brief, proposals, ballots and the exact agent
 calls: [`EXP-001/population/`](EXP-001/population/).
 
-- Vote: proposal 3 won outright (ranks 1 and 1, median 1.0), no blocking objection, no revision.
-- Gate: passed for base and candidate, same seven failing fuzz replay tests.
+- Vote: proposal 3 won on the rank sum, lowest outright (2, against 3 and 4), no blocking
+  objection, no revision.
+- Gate: passed for base and candidate, same seven failing fuzz replay tests. The round ran the
+  gate of that day; the saved patch also passes the present, stricter gate (re-run afterwards).
 - Benchmark: one family (`BM_td_quantile_lognormal_dist`, five rows), three rounds, CPU 2. The
   row declared as primary before the run (compression 500) was 8.39% faster, inside its noise
   floor (18.31% in the A/A, 63.47% with the A/B spread). One other row (compression 200, -21.27%)
-  was beyond its floor; no row regressed. Not an improvement by step 7, so REJECT; reverted.
-- Second verification: attempted; `perf record` was refused. No profile, no TMA.
+  was beyond its floor; no row regressed. Step 7 needs the targeted row to gain at least 2% and
+  more than its noise floor: the second condition failed, so REJECT; reverted.
+- Second verification: not reached (step 8 follows a yes at step 7). A profile was attempted
+  anyway and `perf record` was refused; no top-down collection was attempted. No profile, no TMA.
 - Machine and limits: a busy 14-CPU hybrid laptop (Intel Core Ultra 7 155U, one P-core, governor
   powersave, load average 4 to 10), `perf_event_paranoid=4`, no root. With A/A floors of 15% to
   32% a 2% effect cannot be shown here, and without counters the strongest possible verdict was

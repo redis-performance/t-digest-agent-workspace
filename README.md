@@ -80,8 +80,8 @@ correct, so nothing short of a dense sweep over a wide-dynamic-range digest find
 
 What a replay of the committed corpus and regressions shows at the pin (2026-12-03, x86-64):
 with clang, libFuzzer, ASan and UBSan, 7 of the 8 replay tests fail; with the gcc `standalone`
-build and no sanitizer, 5 of 8 fail. The standalone repro programs written during triage were not retained.
-[`security/repros/`](security/repros/) holds one rewritten from the snippets in
+build and no sanitizer, 5 of 8 fail. The standalone repro programs written during triage were not
+retained. [`security/repros/`](security/repros/) holds one rewritten from the snippets in
 `security/FINDINGS.md`, with what it printed: built with gcc and no sanitizer, eight of the nine
 findings are visible (seven with clang, where F5 has no symptom); F1, an out-of-bounds read, needs
 AddressSanitizer.

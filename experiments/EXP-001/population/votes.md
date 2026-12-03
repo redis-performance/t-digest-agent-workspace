@@ -31,4 +31,8 @@ Blocking objection: none.
 | 2 | 2, 1 | 1.5 | 3 | None |
 | 1 | 2, 2 | 2.0 | 4 | None |
 
-Proposal 3 won outright. No revision rounds.
+Proposal 3 won outright on the rank sum (2, against 3 and 4). No revision rounds.
+
+*Added after the round:* the round was tallied by median rank with the rank sum as tie-break, the
+rule at the time; the loop (`AGENTS.md`, step 4) now aggregates by rank sum alone, lowest wins.
+Both give proposal 3. The ballots and the table are unchanged.
