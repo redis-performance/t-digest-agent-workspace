@@ -1,0 +1,18 @@
+2026-12-03T01:42:38+00:00
+Running build/perf-cand/tests/histogram_benchmark
+Run on (14 X 4800 MHz CPU s)
+CPU Caches:
+  L1 Data 48 KiB (x7)
+  L1 Instruction 64 KiB (x7)
+  L2 Unified 2048 KiB (x7)
+  L3 Unified 12288 KiB (x1)
+Load Average: 3.81, 4.75, 4.40
+***WARNING*** CPU scaling is enabled, the benchmark real time measurements may be noisy and will incur extra overhead.
+-----------------------------------------------------------------------------------------------------
+Benchmark                                           Time             CPU   Iterations UserCounters...
+-----------------------------------------------------------------------------------------------------
+BM_td_quantile_lognormal_dist/100/10000000  816990306 ns    816122734 ns            1 Centroid_Count=71 Total_Compressions=18.576k items_per_second=12.2531M/s
+BM_td_quantile_lognormal_dist/200/10000000  811548611 ns    810685812 ns            1 Centroid_Count=115 Total_Compressions=9.145k items_per_second=12.3352M/s
+BM_td_quantile_lognormal_dist/300/10000000  884659717 ns    884168322 ns            1 Centroid_Count=161 Total_Compressions=6.06k items_per_second=11.3101M/s
+BM_td_quantile_lognormal_dist/400/10000000 1206109915 ns   1205411059 ns            1 Centroid_Count=200 Total_Compressions=4.523k items_per_second=8.29593M/s
+BM_td_quantile_lognormal_dist/500/10000000 1401430209 ns   1400281174 ns            1 Centroid_Count=255 Total_Compressions=3.62k items_per_second=7.14142M/s

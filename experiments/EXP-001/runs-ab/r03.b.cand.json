@@ -1,0 +1,128 @@
+{
+  "context": {
+    "date": "2026-12-03T01:42:38+00:00",
+    "executable": "build/perf-cand/tests/histogram_benchmark",
+    "num_cpus": 14,
+    "mhz_per_cpu": 4800,
+    "cpu_scaling_enabled": true,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 2
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 65536,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 2097152,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 12582912,
+        "num_sharing": 12
+      }
+    ],
+    "load_avg": [
+      3.80908,
+      4.75195,
+      4.39648
+    ],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_td_quantile_lognormal_dist/100/10000000",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_td_quantile_lognormal_dist/100/10000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1,
+      "real_time": 816990306.0188518,
+      "cpu_time": 816122733.9999999,
+      "time_unit": "ns",
+      "Centroid_Count": 71.0,
+      "Total_Compressions": 18576.0,
+      "items_per_second": 12253058.986591104
+    },
+    {
+      "name": "BM_td_quantile_lognormal_dist/200/10000000",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_td_quantile_lognormal_dist/200/10000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1,
+      "real_time": 811548611.0327766,
+      "cpu_time": 810685812.0,
+      "time_unit": "ns",
+      "Centroid_Count": 115.0,
+      "Total_Compressions": 9145.0,
+      "items_per_second": 12335234.99730374
+    },
+    {
+      "name": "BM_td_quantile_lognormal_dist/300/10000000",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_td_quantile_lognormal_dist/300/10000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1,
+      "real_time": 884659717.0922905,
+      "cpu_time": 884168321.9999999,
+      "time_unit": "ns",
+      "Centroid_Count": 161.0,
+      "Total_Compressions": 6060.0,
+      "items_per_second": 11310063.650979798
+    },
+    {
+      "name": "BM_td_quantile_lognormal_dist/400/10000000",
+      "family_index": 0,
+      "per_family_instance_index": 3,
+      "run_name": "BM_td_quantile_lognormal_dist/400/10000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1,
+      "real_time": 1206109914.9286747,
+      "cpu_time": 1205411058.9999993,
+      "time_unit": "ns",
+      "Centroid_Count": 200.0,
+      "Total_Compressions": 4523.0,
+      "items_per_second": 8295925.215997214
+    },
+    {
+      "name": "BM_td_quantile_lognormal_dist/500/10000000",
+      "family_index": 0,
+      "per_family_instance_index": 4,
+      "run_name": "BM_td_quantile_lognormal_dist/500/10000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1,
+      "real_time": 1401430209.0508864,
+      "cpu_time": 1400281173.9999998,
+      "time_unit": "ns",
+      "Centroid_Count": 255.0,
+      "Total_Compressions": 3620.0,
+      "items_per_second": 7141422.869690028
+    }
+  ]
+}

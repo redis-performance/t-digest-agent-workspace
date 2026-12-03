@@ -56,7 +56,8 @@ cmake --build "$BUILD" -j "$(nproc)" >"$BUILD/build.log" 2>&1 || { tail -30 "$BU
     echo "label:      $LABEL"
     echo "built:      $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "library:    $(git -C "$SRC" rev-parse HEAD)$(git -C "$SRC" diff --quiet -- src || echo ' + uncommitted changes in src/')"
-    echo "src sha256: $(cat "$SRC"/src/*.c "$SRC"/src/*.h | sha256sum | cut -d' ' -f1)"
+    # LC_ALL=C fixes the order the glob lists the files in, so the hash does not depend on the locale.
+    echo "src sha256: $(LC_ALL=C bash -c 'cat "$1"/src/*.c "$1"/src/*.h' _ "$SRC" | sha256sum | cut -d' ' -f1)"
     echo "compiler:   $(grep -m1 '^CMAKE_C_COMPILER:' "$BUILD/CMakeCache.txt" | cut -d= -f2) ($("$(grep -m1 '^CMAKE_C_COMPILER:' "$BUILD/CMakeCache.txt" | cut -d= -f2)" --version | head -1))"
     echo "library $(grep -m1 '^C_FLAGS' "$BUILD/src/CMakeFiles/tdigest.dir/flags.make")"
     echo "binary:     build/perf-$LABEL/tests/histogram_benchmark"

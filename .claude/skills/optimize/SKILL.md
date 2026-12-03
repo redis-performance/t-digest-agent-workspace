@@ -19,7 +19,9 @@ CMake files. Never use the library's own `make` targets.
 
 1. Read `AGENTS.md` (the loop, the pin and what is off-limits), `experiments/EXPERIMENTS.md` (what
    was already tried) and `.workspace-memory/MEMORY.md`.
-2. `git -C t-digest-c status --short` must be empty: the library is at the pin.
+2. `git -C t-digest-c status --short` must be empty: the library is at the pin. The benchmark needs
+   the nested google-benchmark submodule: `git submodule update --init --recursive`, before you
+   start if your agent runs in a sandbox that cannot write under `.git`.
 3. `cpu-perf` MCP: call `library_status`, then `ask` with the concrete question of this round.
    Keep the tool names, inputs and what came back for the record. If the server is unavailable,
    record the exact failure; do not invent a consultation.
@@ -63,8 +65,11 @@ with these headings: `Hypothesis` (one falsifiable sentence), `Change` (function
 diff or precise description), `Expected effect and where` (rows, size), `Risk`,
 `How to prove it wrong`.
 
-Use your tool's subagents when it has them, one fresh subagent per proposer, started together.
-Otherwise use separate non-interactive runs of the same agent, for example with Codex:
+Use your tool's subagents when it has them, one fresh subagent per proposer with no inherited
+conversation, started together. This is how the first recorded round (EXP-001) ran, with Codex
+subagents; save the exact calls as `$P/agent-calls.md`. Otherwise use separate non-interactive
+runs of the same agent. With Codex that would be the following (not yet exercised in this
+workspace):
 
 ```bash
 for n in 1 2 3; do

@@ -1,0 +1,9 @@
+label:      cand
+built:      2026-12-03T01:41:33Z
+library:    fa47431929dfe63fb27976c43f9594d7b9b94433 + uncommitted changes in src/
+src sha256: 7fe745c7d74dcef29408506a17e70a72b58b25bb9cb592e3875c343415f7db25
+compiler:   /usr/bin/cc (cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0)
+library C_FLAGS = -O3 -DNDEBUG -O3 -std=c99 -fPIC
+binary:     build/perf-cand/tests/histogram_benchmark
+bin sha256: 255deb7b9ed2a929e4295b2612029de59bf8ee256bd3346ec76e1a010e40d477
+lib sha256: b5629b6830ad7af1b21a7e241be06757df79efbe4d65d7aa8ce3ef36a3131414
