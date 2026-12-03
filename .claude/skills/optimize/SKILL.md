@@ -12,8 +12,10 @@ here disagrees with `AGENTS.md`, `AGENTS.md` wins.
 You are the **coordinator**. You write the brief, start the population, tally the vote, run the
 gates and write the records. You never write a proposal and you never vote.
 
-Run everything from the repository root. Never edit anything under `t-digest-c/tests/` or the
-CMake files. Never use the library's own `make` targets.
+Run everything from the repository root. The change may touch `t-digest-c/src/*.c` and
+`t-digest-c/src/*.h` only: nothing else in `t-digest-c/` may change or be added (tests, benchmark,
+bundled benchmark library, every build file). The gate refuses otherwise. Never use
+the library's own `make` targets.
 
 ## 0. Before the round
 
@@ -26,7 +28,7 @@ CMake files. Never use the library's own `make` targets.
 4. Choose the identifier: maintainers `EXP-NNN`, participants `EXP-<initials>-NN`.
 
 ```bash
-EXP=EXP-<id> ; P=experiments/$EXP/population ; mkdir -p $P
+EXP=EXP-<id> ; mkdir -p experiments/$EXP/population ; P=experiments/$EXP/population
 cat /proc/sys/kernel/perf_event_paranoid      # above 1: no profile, no TMA, strongest verdict PARK
 ```
 
@@ -51,14 +53,15 @@ more time, add one family the change should not touch and use `--rounds 5`.
 
 Write `$P/brief.md`: the target and why (with the numbers), the baseline medians and the per-row
 noise floor from the A/A table, the machine (`experiments/$EXP/runs-aa/machine.json`: CPU model,
-core type, governor, load; never a host name), the constraints (only `t-digest-c/src/`, the public
+core type, governor, load; never a host name), the constraints (only `t-digest-c/src/*.c` and
+`*.h`, no build file, the public
 API and results unchanged, the off-limits list from `AGENTS.md`, one change), what the experiment
 log already tried, the accept rule by reference to `AGENTS.md`, and the proposal format below.
 
 ## 3. Population: three independent proposals
 
 Three proposers (N odd, default 3), all on the same model. Each receives **only** `brief.md` and
-read access to the repository, does not see the other proposals, and returns exactly one proposal
+read access to the source, does not see the other proposals, and returns exactly one proposal
 with these headings: `Hypothesis` (one falsifiable sentence), `Change` (functions and lines, as a
 diff or precise description), `Expected effect and where` (rows, size), `Risk`,
 `How to prove it wrong`.
@@ -86,15 +89,14 @@ its own).
 
 Write `$P/votes.md`: every ballot verbatim, then the aggregate table:
 
-| proposal | ranks received | median rank | rank sum | blocking objections |
-|---|---|---|---|---|
+| proposal | ranks received | rank sum | blocking objections |
+|---|---|---|---|
 
-Lower is better. Order by median rank, ties broken by rank sum.
+Aggregate by rank sum; the lowest wins. With three members each proposal gets two ballots.
 
 ## 5. Agree?
 
-- **Yes:** one proposal has the best median rank outright (after the tie-break) and no blocking
-  objection. It is the round's change.
+- **Yes:** one proposal has the lowest rank sum outright and no blocking objection. It is the round's change.
 - **No:** send all proposals, ranks and objections back to the same members for revision, save the
   revised files as `proposal-<n>-r<k>.md`, vote again, and append the revision round to
   `votes.md`. At most two revision rounds. Still no: the round ends as **no agreement**; write the

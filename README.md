@@ -90,14 +90,16 @@ retained; the snippets in `security/FINDINGS.md` are what is left of them.
 ```bash
 scripts/build-fuzz.sh          # clang + libFuzzer + ASan/UBSan
 scripts/run-fuzz.sh            # all four targets, 60s each
-DURATION=3600 JOBS=8 scripts/run-fuzz.sh fuzz_td_api      # soak one target
-ENGINE=standalone CC=gcc scripts/build-fuzz.sh            # no-clang fallback
+SOAK=1 DURATION=3600 JOBS=8 scripts/run-fuzz.sh fuzz_td_api   # soak one target, past known crashes
+ENGINE=standalone CC=gcc CXX=g++ scripts/build-fuzz.sh    # no-clang fallback
 ```
 
 Crashes land in `security/crashes/<target>/`. `scripts/triage-crashes.sh` buckets a soak's
 artifacts by failure signature (the round-1 soak, logged as six minutes, produced 1473 artifacts
 for 5 distinct bugs; the artifacts were not retained), and minimized repros are promoted into `t-digest-c/tests/fuzz/regressions/`, which `ctest`
-replays on every build.
+replays on every build. Adding one changes the referee of the performance loop: it is a
+maintainer commit in the submodule, followed by a new baseline gate run
+([`AGENTS.md`](AGENTS.md#workflow-rules)).
 
 > **`ctest -R fuzz` is red at the baseline commit, on purpose** — the corpus and regressions
 > reproduce the findings above at the pin. It goes green as they are fixed. Never make it pass by
@@ -134,7 +136,7 @@ The benchmark referee is `tests/benchmark/histogram_benchmark.cpp` (google-bench
 ### Running it
 
 ```bash
-scripts/perf-gate.sh                   # correctness gate: referee untouched, unit suite (ASan + release)
+scripts/perf-gate.sh                   # correctness gate: only src/*.c and src/*.h changed, unit suite (ASan + release)
 scripts/perf-build.sh base             # release build of the benchmark -> build/perf-base
 scripts/perf_bench.py run --cpu 2 --rounds 5 --filter 'BM_td_add_' --out build/runs/aa base base
 scripts/perf_bench.py compare build/runs/aa        # A/A noise floor per row
@@ -149,7 +151,7 @@ coordinator's procedure for one round. Its commands — baseline, A/A noise floo
 interleaved timed runs, profile, TMA — are in [`docs/PARTICIPANTS.md`](docs/PARTICIPANTS.md),
 written for someone who has never seen this repository. Reference TMA baselines and profiles to compare against are in
 [`docs/BASELINES.md`](docs/BASELINES.md). Use these scripts rather than the library's own `make`, `make test`
-or `make bench` ([why](docs/PARTICIPANTS.md#the-loop-in-commands)).
+or `make bench` ([why](docs/PARTICIPANTS.md#working-here-the-loop-in-commands)).
 
 ---
 

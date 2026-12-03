@@ -8,10 +8,10 @@ directly, and Claude Code reads it through the import in `.claude/CLAUDE.md`.
 > hostnames, server names, customer names, chat or ticket references. Describe machines
 > generically (CPU model and architecture only).
 
-> **Model.** Use the strongest model your tool offers and name the agent, the model and its version
-> in every record. Claude Code: Opus 4.8 (`claude-opus-4-8`) or newer; `.claude/settings.json`
-> selects it as the project default. Codex: the default model of the current Codex release, or a
-> stronger one. Every member of one population round runs the same model.
+> **Model.** Claude Code runs Opus 4.8 (`claude-opus-4-8`, the project default in
+> `.claude/settings.json`) or a newer Opus; Codex runs the default model of the current Codex
+> release or a stronger one. Every member of one population round runs the same model as its
+> coordinator, and every record names the agent, the model and its version.
 
 ---
 
@@ -81,7 +81,7 @@ the read path (`td_quantile`, `td_cdf`, `td_quantiles`, `td_trimmed_mean`).
 ## The optimization loop
 
 This section is the only definition of the loop and of the accept rule. Every other file points
-here. The repo-specific commands are in [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#the-loop-in-commands);
+here. The repo-specific commands are in [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#working-here-the-loop-in-commands);
 the coordinator's step-by-step procedure is the `optimize` skill.
 
 1. **Idea.** A target path plus evidence that it matters (a profile, a top-down breakdown, or a
@@ -90,14 +90,14 @@ the coordinator's step-by-step procedure is the `optimize` skill.
    numbers, the measured A/A noise floor, constraints, what the experiment log already tried),
    starts the population, tallies the vote and runs the gates. The coordinator never writes a
    proposal and never votes.
-3. **Population.** N independent proposer agents, N odd, default 3. Each gets only the brief, works
-   without seeing the others, and returns exactly one proposal: hypothesis (one falsifiable
+3. **Population.** N independent proposer agents, N odd, default 3. Each gets only the brief and
+   read access to the source, works without seeing the others, and returns exactly one proposal: hypothesis (one falsifiable
    sentence), the change, the expected effect and where, the risk, and how to prove it wrong.
    Subagents where the tool has them; separate non-interactive runs of the same agent otherwise.
 4. **Vote.** Every population member ranks all proposals except its own, best first, and may raise
    one blocking objection (correctness or measurement validity) against any proposal. Aggregate by
-   median rank, ties broken by rank sum.
-5. **Agree?** Yes when one proposal has the best median rank outright and carries no blocking
+   rank sum (lowest wins). With the default three members each proposal gets two ballots.
+5. **Agree?** Yes when one proposal has the lowest rank sum outright and carries no blocking
    objection. Otherwise the proposals go back to the population with the ranks and objections for
    revision. At most two revision rounds; after that the round ends as "no agreement" and is logged.
 6. **Benchmark.** The correctness gate first, then baseline and candidate interleaved in one
@@ -118,7 +118,12 @@ the coordinator's step-by-step procedure is the `optimize` skill.
 
 How the stages map onto this repository:
 
-- **Correctness gate:** `scripts/perf-gate.sh` — the referee files untouched, the unit suite green
+- **What may change:** `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing else in
+  `t-digest-c/`: not the tests, the benchmark, the bundled benchmark library, or any build file,
+  and no new file anywhere else. A changed compiler flag would look like a speed-up.
+- **Correctness gate:** `scripts/perf-gate.sh` — nothing in `t-digest-c/` differs from the pinned
+  commit except `src/*.c` and `src/*.h` (it refuses otherwise, and `scripts/perf-build.sh` repeats
+  the check before the timed build), the unit suite green
   under AddressSanitizer and in the release build, and (`FUZZ=1`) the fuzz corpus replay failing
   exactly the tests it failed before the change. The replay is red at the pin on purpose, so "the
   same failing set" is the rule, not "green".
@@ -185,14 +190,16 @@ Separate from the optimization loop: one agent, linear, no population and no vot
 2. **Fuzz it.** `scripts/build-fuzz.sh && scripts/run-fuzz.sh`. For triage sweeps build with
    `-DFUZZ_RECOVER=ON` so one pass enumerates every UB site instead of stopping at the first.
 3. **Reproduce standalone.** Before anything goes in `security/FINDINGS.md`, write a minimal C
-   program that triggers it, *run it*, and commit it under `security/repros/`. A finding inferred
+   program that triggers it, *run it*, and commit it under [`security/repros/`](security/repros/README.md). A finding inferred
    from reading the source is not a finding. Record the exact output.
 4. **Minimize.** `-minimize_crash=1 -exact_artifact_path=t-digest-c/tests/fuzz/regressions/<bug-name>.bin`.
-   Name it for the bug, not the hash.
+   Name it for the bug, not the hash. A new regression input changes the referee: see
+   [Workflow rules](#workflow-rules).
 5. **Fix** in `t-digest-c/src/`, minimal diff, one issue per commit.
-6. **Verify**, in order: `ctest` green (unit suite + fuzz corpus replay); the fuzz suite clean on
-   the seed corpus **and** on `regressions/`; a fresh soak (≥ 15 min per target) with no new
-   finding in the same area.
+6. **Verify**, in order: the unit suite passes; in the fuzz corpus replay (`ctest`, red at the pin
+   on purpose) the fixed finding's tests pass and the rest of the failing set is unchanged; a
+   fresh soak (`SOAK=1 DURATION=900 scripts/run-fuzz.sh <target>`, at least 15 minutes per
+   target) shows no new finding in the same area.
 7. **Log** — update the finding in `security/FINDINGS.md` with the fix and the commit, and add a
    `SEC-NNN` entry to `experiments/EXPERIMENTS.md`.
 
@@ -212,21 +219,36 @@ if you change it, re-run the calibration and record the numbers.
 - `export UBSAN_OPTIONS=print_stacktrace=1`.
 - libFuzzer requires the **output corpus directory to already exist** — it exits immediately
   otherwise, which looks like a clean run.
-- `-fork=2 -ignore_crashes=1` for soaks, so one known finding does not end the run.
-- `scripts/run-fuzz.sh` sets all of this; prefer it over calling the binaries directly.
+- `-fork=2 -ignore_crashes=1` for soaks, so one known finding does not end the run:
+  `SOAK=1 JOBS=2 scripts/run-fuzz.sh`. Without `SOAK=1` the script runs `-jobs`, and each job
+  stops at its first crash.
+- `scripts/run-fuzz.sh` sets the three environment variables and creates the corpus directory;
+  prefer it over calling the binaries directly.
 
 ---
 
 ## Workflow rules
 
-- Edit `t-digest-c/src/*.c` and `src/tdigest.h`. **Never** edit anything under `t-digest-c/tests/`
-  or the CMake files — the referee. `scripts/perf-gate.sh` refuses to continue if they changed.
+- **In the performance loop** edit `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing
+  else in `t-digest-c/` may change or be added — the rest is the referee, and
+  `scripts/perf-gate.sh` refuses to continue if anything outside `src/*.c` and `src/*.h` differs
+  from the pinned commit, including the bundled benchmark library and new files (a
+  `t-digest-c/build/` directory is the one exception), or if a file is hidden from git with an
+  index flag. Inside `src/`, do not add a header named like a system header, and prefix every
+  macro you add to `tdigest.h` with `td_` or `TD_`: the benchmark includes `tdigest.h` with `src/` on its
+  include path, so either would change how the benchmark itself compiles. Moving the pin is a
+  maintainer change and shows in the pull request.
+- **In the security track** the oracles, the unit suite and the benchmark are equally untouchable,
+  with one exception: a minimized regression input is added under
+  `t-digest-c/tests/fuzz/regressions/`. That is a change to the referee, made by a maintainer as
+  its own commit in the submodule. Until the pin moves to that commit the performance gate refuses
+  the tree, and after it moves every performance round needs a new baseline gate run
+  (`FUZZ=1 scripts/perf-gate.sh base`), because the failing set has changed.
 - Correctness first: `scripts/perf-gate.sh` before benchmarking, never benchmark broken code. Do
   not use the library's own `make`, `make test`, `make bench` or `make profile`
-  ([why](docs/PARTICIPANTS.md#the-loop-in-commands)).
+  ([why](docs/PARTICIPANTS.md#working-here-the-loop-in-commands)).
 - One round = one idea = one change. Log every round and every experiment in
   `experiments/EXPERIMENTS.md`, rejections and "no agreement" included.
-- New fuzz findings get a **minimized** input in `t-digest-c/tests/fuzz/regressions/`.
 - Never force-push. Never rewrite history.
 
 ---
@@ -272,7 +294,9 @@ committing — public repo.
 
 Everything runs on the machine you are on; there are no remote runners.
 
-- `cmake` ≥ 3.10, `make`, `gcc`/`g++`; `clang` for the libFuzzer build (the scripts fall back to gcc)
+- `cmake` ≥ 3.10, `make`, `gcc`/`g++`; `clang` for the libFuzzer build. Without clang,
+  `FUZZ=1 scripts/perf-gate.sh` falls back to gcc by itself; `scripts/build-fuzz.sh` needs
+  `ENGINE=standalone CC=gcc CXX=g++`
 - `python3` ≥ 3.10, `taskset`; [uv](https://docs.astral.sh/uv/) for the MCP servers
 - `perf` for profiles and TMA — `sudo apt install linux-tools-generic`
 

@@ -231,8 +231,8 @@ def cmd_compare(args):
     else:
         if min(rounds, noise_rounds) < 3:
             print("fewer than 3 rounds on one side: the noise floor is underestimated and these verdicts are not reliable.")
-        print("accept needs a delta beyond the row's noise floor AND the workspace threshold (AGENTS.md: at least")
-        print("2% faster on the targeted path, nothing more than 1% slower elsewhere).")
+        print("These verdicts compare each delta with its noise floor only. Whether the change is an improvement")
+        print('is decided by step 7 of "The optimization loop" in AGENTS.md, applied to this table.')
 
 
 def main():

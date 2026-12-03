@@ -2,7 +2,7 @@
 # Build the t-digest fuzz targets.
 #
 #   scripts/build-fuzz.sh                    # clang + libFuzzer + ASan/UBSan
-#   ENGINE=standalone CC=gcc scripts/build-fuzz.sh
+#   ENGINE=standalone CC=gcc CXX=g++ scripts/build-fuzz.sh
 #   SANITIZERS=memory scripts/build-fuzz.sh  # MSan (needs an MSan-instrumented libc++)
 #   SANITIZERS= scripts/build-fuzz.sh        # no sanitizer (fast, for long soak runs)
 #

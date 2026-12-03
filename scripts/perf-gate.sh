@@ -6,7 +6,13 @@
 #   FUZZ=1 scripts/perf-gate.sh base     # also replay the fuzz corpus; remember the result as "base"
 #   FUZZ=1 scripts/perf-gate.sh cand     # ... and compare the failing set with "base"
 #
-# First it checks that the referee (benchmark, unit suite, fuzz suite, CMake files) is untouched.
+# First it checks that nothing but the library's own source changed: in t-digest-c/, a performance
+# change may touch src/*.c and src/*.h and nothing else. Every other difference from the pinned
+# commit is refused: the tests, the benchmark, the fuzz suite, the bundled benchmark library
+# (tests/vendor), every build file, and any new file (ignored names included; t-digest-c/build/ is
+# the one exception), and any file hidden from git with an index flag. A build-flag change would
+# otherwise look like a speed-up.
+#   REFEREE_ONLY=1 scripts/perf-gate.sh  # only that check (scripts/perf-build.sh runs it too)
 # The unit suite (tests/unit/td_test.c) must pass in both builds. The release build is the one
 # with the optimizer on, which is what a performance change is timed with.
 #
@@ -27,18 +33,36 @@ NAME="${1:-current}"
 [[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "usage: [FUZZ=1] $0 [name]" >&2; exit 2; }
 mkdir -p "$ROOT/build"
 
-# The referee is not the candidate's to edit: the benchmark, the unit suite and the fuzz suite
-# must be byte-identical to the commit this workspace pins for t-digest-c.
+# Only src/*.c and src/*.h are the candidate's to edit. Everything else in t-digest-c/ must be
+# byte-identical to the commit this workspace pins, and nothing may be added.
+export GIT_NO_REPLACE_OBJECTS=1
 PINNED="$(git -C "$ROOT" ls-tree HEAD t-digest-c | awk '{print $3}')"
-REFEREE=(tests/benchmark tests/unit tests/fuzz tests/CMakeLists.txt CMakeLists.txt)
-if ! git -C "$SRC" diff --quiet "$PINNED" -- "${REFEREE[@]}" ||
-    [[ -n "$(git -C "$SRC" ls-files --others --exclude-standard -- tests/benchmark tests/unit tests/fuzz)" ]]; then
-    git -C "$SRC" diff --stat "$PINNED" -- "${REFEREE[@]}" >&2
-    git -C "$SRC" ls-files --others --exclude-standard -- tests/benchmark tests/unit tests/fuzz >&2
-    echo "GATE FAILED: referee files differ from the pinned t-digest-c commit ${PINNED:0:7}; only src/ may change" >&2
+ALLOWED='^src/[^/]+\.[ch]$'
+# Tracked files that differ from the pin; a nested submodule counts when its commit moved or its
+# tree is dirty or has new files.
+changed="$(git -C "$SRC" diff --name-only --ignore-submodules=none "$PINNED" -- . | grep -Ev "$ALLOWED" || true)"
+# New files, ignored names included. build/ (an in-tree build some documents use) is not source.
+added="$(git -C "$SRC" ls-files --others -- . | grep -Ev "$ALLOWED|^build/" || true)"
+# Index entries marked assume-unchanged or skip-worktree are invisible to the comparison above, so
+# any such mark is refused, in the library and in the bundled benchmark library.
+hidden=""
+for repo in "$SRC" "$SRC/tests/vendor/google/benchmark"; do
+    [[ -e "$repo/.git" ]] || continue
+    marks="$(git -C "$repo" ls-files -v | grep -v '^H ' || true)"
+    [[ -n "$marks" ]] && hidden+="$marks"$'\n'
+done
+if [[ -n "$changed$added$hidden" ]]; then
+    [[ -n "$changed" ]] && printf 'changed: %s\n' $changed >&2
+    [[ -n "$added" ]] && printf 'new:     %s\n' $added >&2
+    [[ -n "$hidden" ]] && printf 'hidden from git (assume-unchanged or skip-worktree):\n%s' "$hidden" >&2
+    echo "GATE FAILED: t-digest-c differs from the pinned commit ${PINNED:0:7} outside src/*.c and src/*.h." >&2
+    echo "In the performance loop only src/*.c and src/*.h may change. New fuzz regression inputs are a" >&2
+    echo "security-track change to the referee: commit them in the submodule, move the pin in a" >&2
+    echo "maintainer change, and take a new baseline gate run (AGENTS.md, Workflow rules)." >&2
     exit 1
 fi
-echo "== referee unchanged since ${PINNED:0:7} (benchmark, unit suite, fuzz suite, build files)"
+echo "== only src/*.c and src/*.h differ from ${PINNED:0:7} (tests, benchmark library and build files untouched)"
+[[ -n "${REFEREE_ONLY:-}" ]] && exit 0
 
 unit() { # <dir> <description> <cmake args...>
     local dir="$ROOT/build/$1" what="$2"
