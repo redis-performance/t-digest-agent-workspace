@@ -31,6 +31,10 @@ fi
     exit 1
 }
 
+# The timed binary must come from the pinned referee and build files: check again here, so a file
+# changed after the gate ran cannot reach a benchmark.
+REFEREE_ONLY=1 "$ROOT/scripts/perf-gate.sh" >/dev/null
+
 EXTRA=""
 if [[ "${PROFILE:-0}" == "1" ]]; then
     LABEL="$LABEL-prof"

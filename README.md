@@ -136,7 +136,7 @@ The benchmark referee is `tests/benchmark/histogram_benchmark.cpp` (google-bench
 ### Running it
 
 ```bash
-scripts/perf-gate.sh                   # correctness gate: tests/ and build files untouched, unit suite (ASan + release)
+scripts/perf-gate.sh                   # correctness gate: only src/*.c and src/*.h changed, unit suite (ASan + release)
 scripts/perf-build.sh base             # release build of the benchmark -> build/perf-base
 scripts/perf_bench.py run --cpu 2 --rounds 5 --filter 'BM_td_add_' --out build/runs/aa base base
 scripts/perf_bench.py compare build/runs/aa        # A/A noise floor per row

@@ -81,7 +81,7 @@ the read path (`td_quantile`, `td_cdf`, `td_quantiles`, `td_trimmed_mean`).
 ## The optimization loop
 
 This section is the only definition of the loop and of the accept rule. Every other file points
-here. The repo-specific commands are in [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#the-loop-in-commands);
+here. The repo-specific commands are in [docs/PARTICIPANTS.md](docs/PARTICIPANTS.md#working-here-the-loop-in-commands);
 the coordinator's step-by-step procedure is the `optimize` skill.
 
 1. **Idea.** A target path plus evidence that it matters (a profile, a top-down breakdown, or a
@@ -118,11 +118,12 @@ the coordinator's step-by-step procedure is the `optimize` skill.
 
 How the stages map onto this repository:
 
-- **What may change:** `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing under
-  `t-digest-c/tests/` and no build file (`CMakeLists.txt`, `src/CMakeLists.txt`,
-  `tests/CMakeLists.txt`, `cmake/`, `Makefile`): a changed compiler flag would look like a speed-up.
-- **Correctness gate:** `scripts/perf-gate.sh` — exactly those referee files untouched (it compares
-  them with the pinned commit and refuses otherwise), the unit suite green
+- **What may change:** `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing else in
+  `t-digest-c/`: not the tests, the benchmark, the bundled benchmark library, or any build file,
+  and no new file anywhere else. A changed compiler flag would look like a speed-up.
+- **Correctness gate:** `scripts/perf-gate.sh` — nothing in `t-digest-c/` differs from the pinned
+  commit except `src/*.c` and `src/*.h` (it refuses otherwise, and `scripts/perf-build.sh` repeats
+  the check before the timed build), the unit suite green
   under AddressSanitizer and in the release build, and (`FUZZ=1`) the fuzz corpus replay failing
   exactly the tests it failed before the change. The replay is red at the pin on purpose, so "the
   same failing set" is the rule, not "green".
@@ -229,9 +230,9 @@ if you change it, re-run the calibration and record the numbers.
 ## Workflow rules
 
 - **In the performance loop** edit `t-digest-c/src/*.c` and `t-digest-c/src/*.h` only. Nothing
-  under `t-digest-c/tests/` and no build file may change — they are the referee, and
-  `scripts/perf-gate.sh` refuses to continue if any of them differs from the pinned commit or if
-  there is a new file under `tests/`.
+  else in `t-digest-c/` may change or be added — the rest is the referee, and
+  `scripts/perf-gate.sh` refuses to continue if anything outside `src/*.c` and `src/*.h` differs
+  from the pinned commit, including the bundled benchmark library and new files.
 - **In the security track** the oracles, the unit suite and the benchmark are equally untouchable,
   with one exception: a minimized regression input is added under
   `t-digest-c/tests/fuzz/regressions/`. That is a change to the referee, made by a maintainer as
@@ -240,7 +241,7 @@ if you change it, re-run the calibration and record the numbers.
   (`FUZZ=1 scripts/perf-gate.sh base`), because the failing set has changed.
 - Correctness first: `scripts/perf-gate.sh` before benchmarking, never benchmark broken code. Do
   not use the library's own `make`, `make test`, `make bench` or `make profile`
-  ([why](docs/PARTICIPANTS.md#the-loop-in-commands)).
+  ([why](docs/PARTICIPANTS.md#working-here-the-loop-in-commands)).
 - One round = one idea = one change. Log every round and every experiment in
   `experiments/EXPERIMENTS.md`, rejections and "no agreement" included.
 - Never force-push. Never rewrite history.

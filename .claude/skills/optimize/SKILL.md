@@ -13,8 +13,8 @@ You are the **coordinator**. You write the brief, start the population, tally th
 gates and write the records. You never write a proposal and you never vote.
 
 Run everything from the repository root. The change may touch `t-digest-c/src/*.c` and
-`t-digest-c/src/*.h` only: nothing under `t-digest-c/tests/`, no `CMakeLists.txt` (the one in
-`src/` included), nothing in `cmake/`, not the `Makefile`. The gate refuses otherwise. Never use
+`t-digest-c/src/*.h` only: nothing else in `t-digest-c/` may change or be added (tests, benchmark,
+bundled benchmark library, every build file). The gate refuses otherwise. Never use
 the library's own `make` targets.
 
 ## 0. Before the round
