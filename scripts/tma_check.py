@@ -18,6 +18,9 @@ TOLERANCE = 3.0
 
 
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     with (sys.stdin if sys.argv[1] == "-" else open(sys.argv[1])) as fh:
