@@ -3,7 +3,9 @@
 One entry per experiment, appended in order. **Rejections are logged too** — a documented
 dead end is worth as much as a win, and it stops the next agent from re-running it.
 
-Template: [`TEMPLATE.md`](TEMPLATE.md).
+Template: [`TEMPLATE.md`](TEMPLATE.md). Performance experiments are rounds of
+[the optimization loop](../AGENTS.md#the-optimization-loop): each has a folder
+`experiments/<EXP>/` with its `population/` records, and an entry here with the verdict.
 
 Identifiers: maintainers number `EXP-NNN` (performance) and `SEC-NNN` (security). Participants
 use `EXP-<initials>-NN` and log under [Participant experiments](#participant-experiments), with
@@ -14,6 +16,10 @@ the full record in `experiments/<identifier>/README.md`
 
 ## SEC-001 — Bring up a fuzz suite (2026-07-27) · **ACCEPT**
 
+*Written before the experiment template existed: it has no agent, machine or consultation fields,
+and its raw material (the standalone repro programs, the 1473 soak artifacts, the calibration
+runs) was not retained.*
+
 **Hypothesis.** `t-digest-c` has no fuzzing at all. A contract-checking suite over the public
 API will find memory-safety and UB issues quickly, because every input path
 (compression, values, weights, quantiles, merged digests) crosses a trust boundary in
@@ -23,7 +29,8 @@ RedisBloom with no validation layer in front of it.
 models rather than being crash-only: `fuzz_td_api` (opcode program over two histograms),
 `fuzz_td_quantile` (read path vs a sorted reference), `fuzz_td_merge`, `fuzz_td_init`.
 30 hand-encoded seeds, a standalone driver so the corpus replays under gcc without libFuzzer,
-CMake wiring behind `-DBUILD_FUZZERS=ON`, and a GitHub Actions workflow.
+CMake wiring behind `-DBUILD_FUZZERS=ON`, and a GitHub Actions workflow (in the fork branch; not
+proposed upstream).
 
 **Result. 9 findings** — see [`../security/FINDINGS.md`](../security/FINDINGS.md).
 2 memory-safety (heap OOB read, NULL deref), 3 UB (signed overflow inside the overflow guard,
@@ -45,14 +52,38 @@ triage over 1473 artifacts.
 - Crash minimization drifts between bugs when several oracles can fire on one input.
   `scripts/triage-crashes.sh` buckets by signature first; minimize within a bucket.
 
-**Next.** SEC-002: fix F1–F4 (the high-severity set) and open the upstream PRs.
+**Next.** As written at the time: "SEC-002: fix F1–F4 (the high-severity set) and open the
+upstream PRs". No SEC-002 was run in this workspace; see the next entry for what happened
+upstream instead.
+
+---
+
+## Upstream pull requests since the baseline (2026-07-27 to 2026-07-29) · **not run through this workspace**
+
+Recorded on 2026-12-03 from the public upstream repository. These are not experiments of this
+workspace: there is no gate log, benchmark, review record or experiment folder for any of them
+here. They are logged so that nobody repeats them. Lineage:
+[`../.workspace-memory/tdigest-upstream-prs.md`](../.workspace-memory/tdigest-upstream-prs.md).
+
+- **#41** (merged): capacity computed and validated in 64 bits before narrowing. Fixes F5 and F6.
+- **#42** (from the fork, closed unmerged): quadratic compress on duplicate input. Superseded by #45.
+- **#43** (from the fork, merged): GitHub Actions build/test with ASan/UBSan; CMake test build fix.
+- **#44** (from the fork, merged): `td_init` tests and the `td_free(NULL)` guard. Fixes F2.
+- **#45** (merged): `td_qsort` replaced by an introsort; `td_add` rejects non-finite means.
+
+The submodule pin was not moved, so the pinned library still has F2, F5, F6 and the old sorter.
+Open on upstream `master`: F1, F3, F4, F7, F8, F9.
 
 ---
 
 ## Performance
 
-Nothing run yet. Baseline capture is the first step — `tests/benchmark/histogram_benchmark.cpp`
-is the immutable referee.
+- **Reference baselines (2026-11-30 to 2026-12-02).** Folded-stack profiles of the seven benchmark
+  families (`baselines/profiles/`) and 21 TMA runs, on one reference machine, of the pinned
+  library. Method, numbers and caveats: [`../docs/BASELINES.md`](../docs/BASELINES.md). Not an
+  experiment: nothing was changed.
+- **Population rounds.** None recorded yet. A round is recorded here only with its
+  `experiments/<EXP>/population/` files.
 
 ---
 

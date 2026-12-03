@@ -7,10 +7,10 @@ four-category TMA classification in every performance experiment report.
 The maintainer requires the performance MCP from
 [CPU Performance Engineering](https://github.com/usamahz/cpu-performance-engineering)
 in **every performance investigation or optimization work session**, for **both Codex and Claude**.
-This applies to controller and worker sessions, including resumed sessions and
-worktrees. Read this alongside AGENTS.md at startup. A worker may consume a shared
-consultation, but must identify it as shared evidence and record its own availability
-check; it must not claim another agent's calls as its own.
+This applies to the coordinator of a round and to every population member
+([the loop](../AGENTS.md#the-optimization-loop)), including resumed sessions and worktrees. A
+population member may use the consultation the coordinator put in the brief, but must identify it
+as shared evidence; it must not claim another agent's calls as its own.
 
 ## Required session steps
 
@@ -39,21 +39,20 @@ becomes available; never silently skip the requirement or fabricate a tool respo
 A compatible local stdio MCP client is acceptable when the host does not expose the
 server directly; record that transport. Do not change agent permission settings.
 
-Run retrieval, package setup and background indexing on the controller, outside the
-benchmark runner. Do not add MCP activity to a timing or profile run.
+Run retrieval, package setup and background indexing before or after a timed run, never
+during one. Do not add MCP activity to a timing or profile run.
 New advice never changes the immutable benchmark referee or an experiment already
 in flight; document a separate future experiment when a change is needed.
 
 The MCP supplies source retrieval, interpretation aids and evidence checks. It does
-not replace actual profiles, correctness checks, this workspace's validation gates
-or adversarial review. Its bundled benchmark numbers are measurements on their
+not replace actual profiles, correctness checks or the gates of the loop. Its bundled benchmark numbers are measurements on their
 stated machine and must never qualify results measured here.
 Preserve disagreements and unsupported explanations; rejecting a hypothesis remains valid.
 
 ## Shared entry points and reference
 
-Codex reads the rule in [AGENTS.md](../AGENTS.md). Claude reads the same rule in
-[.claude/CLAUDE.md](../.claude/CLAUDE.md). Keep this workflow backend-neutral and in
+Codex reads the rule in [AGENTS.md](../AGENTS.md). Claude Code reads the same file through the
+import in [.claude/CLAUDE.md](../.claude/CLAUDE.md). Keep this workflow backend-neutral and in
 Git so new checkouts and worktrees receive it.
 
 The authoritative tool catalog and connection instructions are in the project's
