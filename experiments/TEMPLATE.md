@@ -1,7 +1,12 @@
-# EXP-NNN — <one-line title> (YYYY-MM-DD) · **ACCEPT | REJECT | PARK | NO AGREEMENT**
+# EXP-NNN (or SEC-NNN) — <one-line title> (YYYY-MM-DD) · **ACCEPT | REJECT | PARK | NO AGREEMENT**
 
 <!-- Participants: EXP-<initials>-NN, in experiments/<identifier>/README.md, plus one line in
      EXPERIMENTS.md. See docs/PARTICIPANTS.md. -->
+
+<!-- Security entries (SEC-NNN) use this file too, with these sections only: Agent, Machine,
+     Hypothesis (the surface and why), Change, Correctness (the "Verify" list of the security
+     workflow in AGENTS.md, with the finding numbers), Verdict, Notes. They have no Population,
+     Noise floor, Benchmark, Second verification or TMA section. -->
 
 <!-- The loop and the accept rule are defined once, in AGENTS.md ("The optimization loop"). This
      template only names the evidence each stage leaves. -->
@@ -10,7 +15,7 @@
 "not recorded".
 
 **Population.** `population/brief.md`, `population/proposal-1.md` … `proposal-3.md`,
-`population/votes.md`. Which proposal won, its median rank, objections, revision rounds — or
+`population/votes.md`. Which proposal won, its rank sum, objections, revision rounds — or
 "no agreement".
 
 **Machine.** CPU model (no host name), the CPU pinned to and its core type, governor, load

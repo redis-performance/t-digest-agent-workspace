@@ -3,7 +3,10 @@
 #
 #   scripts/run-fuzz.sh                          # all targets, 60s each
 #   scripts/run-fuzz.sh fuzz_td_api              # one target, 60s
-#   DURATION=3600 JOBS=8 scripts/run-fuzz.sh     # 1h soak, 8 workers per target
+#   DURATION=3600 JOBS=8 scripts/run-fuzz.sh     # 1h, 8 parallel jobs per target; each job stops at its first crash
+#   SOAK=1 DURATION=900 JOBS=2 scripts/run-fuzz.sh fuzz_td_api
+#                                                # soak: -fork=JOBS -ignore_crashes=1, keeps going past known
+#                                                # findings and collects every crash input
 #   scripts/run-fuzz.sh fuzz_td_api -runs=100000 # extra libFuzzer flags pass through
 #
 # Corpora live in t-digest-c/tests/fuzz/corpus (seeds, committed) and
@@ -15,6 +18,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SEEDS="$ROOT/t-digest-c/tests/fuzz/corpus"
 DURATION="${DURATION:-60}"
 JOBS="${JOBS:-1}"
+if [[ "${SOAK:-0}" == "1" ]]; then
+    MODE=(-fork="$JOBS" -ignore_crashes=1)
+else
+    MODE=(-jobs="$JOBS" -workers="$JOBS")
+fi
 
 BUILD="${BUILD:-}"
 if [[ -z "$BUILD" ]]; then
@@ -59,7 +67,7 @@ for t in "${TARGETS[@]}"; do
     set +e
     "$bin" "$corpus" "$SEEDS" \
         -max_total_time="$DURATION" \
-        -jobs="$JOBS" -workers="$JOBS" \
+        "${MODE[@]}" \
         -print_final_stats=1 \
         -rss_limit_mb=4096 \
         -malloc_limit_mb=2048 \

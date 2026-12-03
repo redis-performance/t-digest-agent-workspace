@@ -6,7 +6,10 @@
 #   FUZZ=1 scripts/perf-gate.sh base     # also replay the fuzz corpus; remember the result as "base"
 #   FUZZ=1 scripts/perf-gate.sh cand     # ... and compare the failing set with "base"
 #
-# First it checks that the referee (benchmark, unit suite, fuzz suite, CMake files) is untouched.
+# First it checks that the referee is untouched: everything under tests/ (benchmark, unit suite,
+# fuzz suite) and every build file (CMakeLists.txt, src/CMakeLists.txt, tests/CMakeLists.txt,
+# cmake/, Makefile). A performance change may touch src/*.c and src/*.h only; a build-flag change
+# would otherwise look like a speed-up.
 # The unit suite (tests/unit/td_test.c) must pass in both builds. The release build is the one
 # with the optimizer on, which is what a performance change is timed with.
 #
@@ -27,18 +30,22 @@ NAME="${1:-current}"
 [[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "usage: [FUZZ=1] $0 [name]" >&2; exit 2; }
 mkdir -p "$ROOT/build"
 
-# The referee is not the candidate's to edit: the benchmark, the unit suite and the fuzz suite
-# must be byte-identical to the commit this workspace pins for t-digest-c.
+# The referee is not the candidate's to edit: the benchmark, the unit suite, the fuzz suite and
+# the build files must be byte-identical to the commit this workspace pins for t-digest-c.
 PINNED="$(git -C "$ROOT" ls-tree HEAD t-digest-c | awk '{print $3}')"
-REFEREE=(tests/benchmark tests/unit tests/fuzz tests/CMakeLists.txt CMakeLists.txt)
+REFEREE=(tests/benchmark tests/unit tests/fuzz tests/CMakeLists.txt CMakeLists.txt src/CMakeLists.txt cmake Makefile)
+UNTRACKED=(tests/benchmark tests/unit tests/fuzz cmake)
 if ! git -C "$SRC" diff --quiet "$PINNED" -- "${REFEREE[@]}" ||
-    [[ -n "$(git -C "$SRC" ls-files --others --exclude-standard -- tests/benchmark tests/unit tests/fuzz)" ]]; then
+    [[ -n "$(git -C "$SRC" ls-files --others --exclude-standard -- "${UNTRACKED[@]}")" ]]; then
     git -C "$SRC" diff --stat "$PINNED" -- "${REFEREE[@]}" >&2
-    git -C "$SRC" ls-files --others --exclude-standard -- tests/benchmark tests/unit tests/fuzz >&2
-    echo "GATE FAILED: referee files differ from the pinned t-digest-c commit ${PINNED:0:7}; only src/ may change" >&2
+    git -C "$SRC" ls-files --others --exclude-standard -- "${UNTRACKED[@]}" >&2
+    echo "GATE FAILED: referee files differ from the pinned t-digest-c commit ${PINNED:0:7}." >&2
+    echo "In the performance loop only src/*.c and src/*.h may change. New fuzz regression inputs are a" >&2
+    echo "security-track change to the referee: commit them in the submodule, move the pin in a" >&2
+    echo "maintainer change, and take a new baseline gate run (AGENTS.md, Workflow rules)." >&2
     exit 1
 fi
-echo "== referee unchanged since ${PINNED:0:7} (benchmark, unit suite, fuzz suite, build files)"
+echo "== referee unchanged since ${PINNED:0:7} (tests/, CMake files, cmake/, Makefile)"
 
 unit() { # <dir> <description> <cmake args...>
     local dir="$ROOT/build/$1" what="$2"
