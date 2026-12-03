@@ -1,0 +1,9 @@
+label:      base
+built:      2026-12-03T01:38:03Z
+library:    fa47431929dfe63fb27976c43f9594d7b9b94433
+src sha256: f43312f1f274000e7e7c0519df63439b8f2ef9a51a344a5ce921ee2d490c637b
+compiler:   /usr/bin/cc (cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0)
+library C_FLAGS = -O3 -DNDEBUG -O3 -std=c99 -fPIC
+binary:     build/perf-base/tests/histogram_benchmark
+bin sha256: 7ed5e70fccae78fd2d00dcd595917a4dd083c18d7accfde3bc23d3c0bad7d492
+lib sha256: 6fa7750b4d981cc9cf2c563010fdc5121d3f36a3bb0db98ee09f0795b4aacbd3

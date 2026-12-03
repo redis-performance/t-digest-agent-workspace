@@ -1,0 +1,12 @@
+A/A (same build twice): a=base  b=base  rounds=3  metric=cpu_time, median over rounds
+delta = b vs a on time: negative is faster. spread = (max-min)/median over the rounds.
+
+row                                               a median        b median  spread a%  spread b%   delta %  noise floor %
+BM_td_quantile_lognormal_dist/100/10000000    6.347e+08 ns    7.532e+08 ns      39.83      10.19    +18.68  19.91
+BM_td_quantile_lognormal_dist/200/10000000    9.416e+08 ns    9.624e+08 ns      31.00      22.87     +2.21  15.50
+BM_td_quantile_lognormal_dist/300/10000000    1.119e+09 ns    1.019e+09 ns      15.08      37.31     -8.96  18.66
+BM_td_quantile_lognormal_dist/400/10000000    1.196e+09 ns    1.584e+09 ns      20.32      37.08    +32.44  32.44
+BM_td_quantile_lognormal_dist/500/10000000    1.437e+09 ns     1.42e+09 ns      36.63      29.72     -1.18  18.31
+
+noise floor per row = max(|A/A delta|, half the spread of either side). Worst row: 32.44%.
+A later base-vs-candidate delta smaller than its row's noise floor is not a result.

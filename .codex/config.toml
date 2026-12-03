@@ -25,3 +25,63 @@ command = "bash"
 args = ["scripts/mcp-serve.sh", "topdown-shared"]
 startup_timeout_sec = 120
 env_vars = ["TOPDOWN_SHARED_URL", "TOPDOWN_SHARED_USER", "TOPDOWN_SHARED_PASSWORD", "TOPDOWN_SHARED_TDIGEST_USER", "TOPDOWN_SHARED_TDIGEST_PASSWORD", "TOPDOWN_VERSION", "PERF_WORKSPACE_ENV", "XDG_CONFIG_HOME"]
+
+# ---- Tools pre-approved for unattended runs --------------------------------------------------
+# In a non-interactive run (`codex exec`, which is how a population round starts its members)
+# Codex cannot ask, and refuses every MCP tool its server does not mark read-only with "MCP tool
+# call requires approval, but approval policy is never". These three servers do not mark their
+# tools, so the tools that only READ are approved here, one by one. See docs/MCP-SETUP.md.
+#
+# Deliberately NOT approved (they collect, import, push, or run something on this machine):
+#   topdown:        collect_topdown, import_topdown_run, and every stax_* / apple_* tool
+#   topdown-shared: import_topdown_run
+# In an unattended run use the command-line clients for those: `topdown collect` (see
+# docs/PARTICIPANTS.md) and `scripts/topdown_shared.py push`.
+
+[mcp_servers.topdown.tools.list_profiling_runs]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.query_bottlenecks]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.query_by_bottleneck]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.get_funnel]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.compare_funnel]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.compare_runs]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.compare_by_labels]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.explain_metric]
+approval_mode = "approve"
+[mcp_servers.topdown.tools.export_topdown_run]
+approval_mode = "approve"
+
+[mcp_servers.topdown-shared.tools.topdown_shared_status]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.list_profiling_runs]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.query_bottlenecks]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.query_by_bottleneck]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.get_funnel]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.compare_funnel]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.compare_runs]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.compare_by_labels]
+approval_mode = "approve"
+[mcp_servers.topdown-shared.tools.explain_metric]
+approval_mode = "approve"
+
+# pyroscope: all four tools only query pushed profiles; pushing is done by scripts/pyroscope.py.
+[mcp_servers.pyroscope.tools.pyroscope_status]
+approval_mode = "approve"
+[mcp_servers.pyroscope.tools.pyroscope_labels]
+approval_mode = "approve"
+[mcp_servers.pyroscope.tools.pyroscope_top]
+approval_mode = "approve"
+[mcp_servers.pyroscope.tools.pyroscope_diff]
+approval_mode = "approve"

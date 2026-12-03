@@ -14,6 +14,7 @@
       "Bash(scripts/build-fuzz.sh:*)",
       "Bash(scripts/run-fuzz.sh:*)",
       "Bash(scripts/triage-crashes.sh:*)",
+      "Bash(build/repro:*)",
       "Bash(build/perf-*/tests/histogram_benchmark:*)",
       "Bash(taskset:*)",
       "Bash(perf record:*)",

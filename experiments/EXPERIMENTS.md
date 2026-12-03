@@ -82,8 +82,30 @@ Open on upstream `master`: F1, F3, F4, F7, F8, F9.
   families (`baselines/profiles/`) and 21 TMA runs, on one reference machine, of the pinned
   library. Method, numbers and caveats: [`../docs/BASELINES.md`](../docs/BASELINES.md). Not an
   experiment: nothing was changed.
-- **Population rounds.** None recorded yet. A round is recorded here only with its
-  `experiments/<EXP>/population/` files.
+- **Population rounds.** One so far.
+
+### EXP-001 — Integer centroid scan for scalar `td_quantile` (2026-12-03) · **REJECT**
+
+The first recorded round of [the optimization loop](../AGENTS.md#the-optimization-loop).
+Coordinator: Codex, following the `optimize` skill; three Codex subagents as the population.
+Record: [`EXP-001/README.md`](EXP-001/README.md); brief, proposals, ballots and the exact agent
+calls: [`EXP-001/population/`](EXP-001/population/).
+
+- Vote: proposal 3 won on the rank sum, lowest outright (2, against 3 and 4), no blocking
+  objection, no revision.
+- Gate: passed for base and candidate, same seven failing fuzz replay tests. The round ran the
+  gate of that day; the saved patch also passes the present, stricter gate (re-run afterwards).
+- Benchmark: one family (`BM_td_quantile_lognormal_dist`, five rows), three rounds, CPU 2. The
+  row declared as primary before the run (compression 500) was 8.39% faster, inside its noise
+  floor (18.31% in the A/A, 63.47% with the A/B spread). One other row (compression 200, -21.27%)
+  was beyond its floor; no row regressed. Step 7 needs the targeted row to gain at least 2% and
+  more than its noise floor: the second condition failed, so REJECT; reverted.
+- Second verification: not reached (step 8 follows a yes at step 7). A profile was attempted
+  anyway and `perf record` was refused; no top-down collection was attempted. No profile, no TMA.
+- Machine and limits: a busy 14-CPU hybrid laptop (Intel Core Ultra 7 155U, one P-core, governor
+  powersave, load average 4 to 10), `perf_event_paranoid=4`, no root. With A/A floors of 15% to
+  32% a 2% effect cannot be shown here, and without counters the strongest possible verdict was
+  PARK. The idea is not disproved: it is worth a round on a quiet machine with counters.
 
 ---
 

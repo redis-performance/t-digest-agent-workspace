@@ -1,0 +1,27 @@
+{
+  "arch": "x86_64",
+  "cpu_model": "Intel(R) Core(TM) Ultra 7 155U",
+  "kernel": "7.0.0-44-generic",
+  "pinned_cpu": 2,
+  "core_type": "performance core (P); cpu_core CPUs are 0-3",
+  "smt_siblings_of_pinned_cpu": "2-3",
+  "governor": "powersave",
+  "turbo_disabled": "0",
+  "online_cpus": 14,
+  "perf_event_paranoid": "4",
+  "started_utc": "2026-12-03T01:41:39Z",
+  "loadavg_start": "5.12 5.19 4.51 4/4097 8",
+  "slots": {
+    "a": "base",
+    "b": "cand"
+  },
+  "build_info": {
+    "a": "label:      base\nbuilt:      2026-12-03T01:38:03Z\nlibrary:    fa47431929dfe63fb27976c43f9594d7b9b94433\nsrc sha256: f43312f1f274000e7e7c0519df63439b8f2ef9a51a344a5ce921ee2d490c637b\ncompiler:   /usr/bin/cc (cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0)\nlibrary C_FLAGS = -O3 -DNDEBUG -O3 -std=c99 -fPIC\nbinary:     build/perf-base/tests/histogram_benchmark\nbin sha256: 7ed5e70fccae78fd2d00dcd595917a4dd083c18d7accfde3bc23d3c0bad7d492\nlib sha256: 6fa7750b4d981cc9cf2c563010fdc5121d3f36a3bb0db98ee09f0795b4aacbd3",
+    "b": "label:      cand\nbuilt:      2026-12-03T01:41:33Z\nlibrary:    fa47431929dfe63fb27976c43f9594d7b9b94433 + uncommitted changes in src/\nsrc sha256: 7fe745c7d74dcef29408506a17e70a72b58b25bb9cb592e3875c343415f7db25\ncompiler:   /usr/bin/cc (cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0)\nlibrary C_FLAGS = -O3 -DNDEBUG -O3 -std=c99 -fPIC\nbinary:     build/perf-cand/tests/histogram_benchmark\nbin sha256: 255deb7b9ed2a929e4295b2612029de59bf8ee256bd3346ec76e1a010e40d477\nlib sha256: b5629b6830ad7af1b21a7e241be06757df79efbe4d65d7aa8ce3ef36a3131414"
+  },
+  "rounds": 3,
+  "filter": "^BM_td_quantile_lognormal_dist/",
+  "min_time": "",
+  "loadavg_end": "3.83 4.73 4.39 6/4253 14",
+  "finished_utc": "2026-12-03T01:42:52Z"
+}

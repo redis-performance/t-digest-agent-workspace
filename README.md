@@ -80,10 +80,11 @@ correct, so nothing short of a dense sweep over a wide-dynamic-range digest find
 
 What a replay of the committed corpus and regressions shows at the pin (2026-12-03, x86-64):
 with clang, libFuzzer, ASan and UBSan, 7 of the 8 replay tests fail; with the gcc `standalone`
-build and no sanitizer, 5 of 8 fail. So most findings are logic bugs the oracles catch without a
-sanitizer, but not all of them: F1 (an out-of-bounds read) and F5 (undefined behaviour in a cast)
-were reported by ASan and UBSan. The standalone repro programs written during triage were not
-retained; the snippets in `security/FINDINGS.md` are what is left of them.
+build and no sanitizer, 5 of 8 fail. The standalone repro programs written during triage were not
+retained. [`security/repros/`](security/repros/) holds one rewritten from the snippets in
+`security/FINDINGS.md`, with what it printed: built with gcc and no sanitizer, eight of the nine
+findings are visible (seven with clang, where F5 has no symptom); F1, an out-of-bounds read, needs
+AddressSanitizer.
 
 ### Running it
 
@@ -162,6 +163,7 @@ or `make bench` ([why](docs/PARTICIPANTS.md#working-here-the-loop-in-commands)).
 | `t-digest-c/` | submodule → fork `redis-performance/t-digest-c`; upstream is `RedisBloom/t-digest-c` |
 | `t-digest-c/tests/fuzz/` | the fuzz suite (upstreamable in place) |
 | `security/FINDINGS.md` | triaged findings with repro snippets |
+| `security/repros/` | one standalone program reproducing the findings, and what it printed |
 | `security/crashes/` | raw fuzzer artifacts, not committed |
 | `scripts/` | build / run / seed-generation; `perf-gate.sh`, `perf-build.sh`, `perf_bench.py`, `tma_check.py` for the performance loop |
 | `docs/` | participants guide, MCP setup, TMA and profile reporting rules |
